@@ -11,14 +11,14 @@ import { z } from "zod/v4";
 // §45). The Chat models that cost nothing are weaker, and some others are metered
 // another way: each turn of Opus 5.5 (40 a day, 75 a week), Sonnet 5.5 (80 / 150)
 // or, on a premium account, GPT-6.2 Sol (40 / 75) draws a priority-access
-// allowance (docs/hypotheses.md §24 F55, §26, §66 F186).
+// allowance (the proxy's docs/hypotheses.md §24 F55, §26, §66 F186).
 
 export const CHAT_DEFAULT_MODEL = "claude-fable";
 
 /**
  * Chat models whose turns draw a daily and weekly allowance beyond those the proxy meters
  * itself (core's meteredBudgetOf: Opus 5.5, Sonnet 5.5): GPT-6.2 Sol, on every route of a
- * premium account (docs/hypotheses.md §66 F186).
+ * premium account (the proxy's docs/hypotheses.md §66 F186).
  */
 export const CHAT_ALSO_METERED: Readonly<Record<string, "gpt-6.2-sol">> = { "gpt-6.2-sol": "gpt-6.2-sol" };
 

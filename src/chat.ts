@@ -47,7 +47,7 @@ let inProcess: FetchApp | null = null;
 async function app(target: ChatTarget): Promise<FetchApp> {
   if (target.app) return target.app;
   // StreamHub turns search the user's OneDrive and SharePoint unless Work IQ is off
-  // (docs/hypotheses.md §64 F182); a shell question doesn't want that. M365_WORK_IQ=1 turns it on.
+  // (the proxy's docs/hypotheses.md §64 F182); a shell question doesn't want that. M365_WORK_IQ=1 turns it on.
   process.env.M365_WORK_IQ ??= "0";
   return (inProcess ??= (await loadProxyLib()).createApp());
 }

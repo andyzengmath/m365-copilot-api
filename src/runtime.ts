@@ -6,7 +6,7 @@ import { loadCore } from "./lazy.js";
 import { RuntimeCatalog } from "./models.js";
 
 // A client for the Copilot agent runtime behind the web app's Cowork and Code
-// tabs (docs/m365-copilot-api.md §14). The proxy's AetherSession drives it as a
+// tabs (the proxy's docs/m365-copilot-api.md §14). The proxy's AetherSession drives it as a
 // chat backend; this one exposes what a task CLI needs on top: attachments, runs
 // that keep going after the client leaves (`--background`), reading a run back
 // later, listing and deleting tasks.

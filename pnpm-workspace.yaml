@@ -1,0 +1,10 @@
+packages:
+  # The proxy's packages this CLI builds on, from the pinned submodule: its sign-in, the M365
+  # transports and the agent runtime client (core), and the OpenAI-compatible Chat handler it
+  # runs in process (proxy-lib).
+  - "vendor/m365-copilot-proxy/packages/core"
+  - "vendor/m365-copilot-proxy/packages/proxy-lib"
+allowBuilds:
+  '@parcel/watcher': true
+  esbuild: true
+  keytar: true

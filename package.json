@@ -1,9 +1,13 @@
 {
-  "name": "@m365-copilot/cli",
+  "name": "m365-copilot-api",
   "version": "0.1.0",
   "license": "MIT",
   "type": "module",
-  "description": "m365-copilot-api: Microsoft 365 Copilot (Chat, Cowork, Code) for the coding agent you already use, as a shell CLI and an agent skill",
+  "description": "Microsoft 365 Copilot (Chat, Cowork, Code) for the coding agent you already use, as a shell CLI and an agent skill",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/andyzengmath/m365-copilot-api.git"
+  },
   "bin": {
     "m365-copilot-api": "./dist/cli.mjs"
   },
@@ -19,7 +23,8 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsdown src/index.ts src/cli.ts --format esm --dts",
+    "build": "pnpm --filter @m365-copilot/core --filter @m365-copilot/proxy-lib run build && tsdown src/index.ts src/cli.ts --format esm --dts",
+    "typecheck": "tsc --noEmit -p .",
     "test": "vitest run"
   },
   "dependencies": {
@@ -28,9 +33,13 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
-    "@types/node": "^22.0.0"
+    "@types/node": "^22.0.0",
+    "tsdown": "^0.21.5",
+    "typescript": "^6.0.2",
+    "vitest": "^4.1.2"
   },
-  "publishConfig": {
-    "access": "public"
-  }
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@10.32.1"
 }

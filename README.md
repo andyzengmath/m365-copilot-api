@@ -14,26 +14,39 @@ It runs on your own work account, through two M365 surfaces:
 
 No proxy has to be running: Chat turns go through the proxy's own handler in process (or through a
 running proxy with `--proxy`), and Cowork/Code turns go straight to the agent runtime. Sign-in is the
-proxy's (`~/.config/opencode-m365`, see the [main README](../../README.md#authentication)).
+proxy's (`~/.config/opencode-m365`, see [its README](https://github.com/cramt/m365-copilot-proxy#authentication)):
+set it up there once, and this CLI reuses it.
+
+It builds on [m365-copilot-proxy](https://github.com/cramt/m365-copilot-proxy)'s packages, which come in
+as a git submodule (`vendor/m365-copilot-proxy`), and its docs record what's known about the M365 API:
+[docs/m365-copilot-api.md](https://github.com/cramt/m365-copilot-proxy/blob/main/docs/m365-copilot-api.md)
+(§14 for Cowork and Code).
 
 ## Install
 
+Node 22 or later and pnpm 10:
+
 ```sh
-pnpm install && pnpm build          # in this repo
-node packages/cli/dist/cli.mjs --help
+git clone --recursive https://github.com/andyzengmath/m365-copilot-api
+cd m365-copilot-api
+pnpm install && pnpm build          # the proxy's packages, then the CLI
+node dist/cli.mjs --help
 # put it on PATH (macOS/Linux; ~/.local/bin on PATH):
-ln -s "$PWD/packages/cli/dist/cli.mjs" ~/.local/bin/m365-copilot-api
+ln -s "$PWD/dist/cli.mjs" ~/.local/bin/m365-copilot-api
 m365-copilot-api install-skill --global     # teach Claude Code, Codex, GitHub Copilot and pi to use it, in every project
 ```
+
+To update: `git pull && git submodule update && pnpm install && pnpm build`, then `install-skill --global`
+again.
 
 On Windows, put two shims in a directory on PATH (such as `%USERPROFILE%\.local\bin`), as npm does: a
 `m365-copilot-api.cmd` for cmd and PowerShell, and an extensionless `m365-copilot-api` with LF line
 endings for Git Bash, which Claude Code's Bash tool runs:
 
 ```text
-m365-copilot-api.cmd    @node "C:\path\to\m365-copilot-proxy\packages\cli\dist\cli.mjs" %*
+m365-copilot-api.cmd    @node "C:\path\to\m365-copilot-api\dist\cli.mjs" %*
 m365-copilot-api        #!/bin/sh
-                        exec node "C:/path/to/m365-copilot-proxy/packages/cli/dist/cli.mjs" "$@"
+                        exec node "C:/path/to/m365-copilot-api/dist/cli.mjs" "$@"
 ```
 
 Sign-in reads the same environment as the proxy. If your proxy's start script sets `CHROMIUM_PATH` or
@@ -157,7 +170,7 @@ The default Chat model, `claude-fable`, spends Copilot credits, as `gpt-6.2-astr
 do; `gpt-5.5-think-deeper` and the other unmarked models cost nothing. Some Chat models are metered
 another way: each turn of `claude-opus-5.5` (40 a day, 75 a week), `claude-sonnet-5.5` (80 / 150) or, on
 a premium account, `gpt-6.2-sol` (40 / 75) uses up a priority-access allowance; `m365-copilot-api models`
-marks them ([hypotheses §24 F55, §26, §45, §66 F186](../../docs/hypotheses.md)). Every Cowork/Code turn is
+marks them ([hypotheses §24 F55, §26, §45, §66 F186](https://github.com/cramt/m365-copilot-proxy/blob/main/docs/hypotheses.md)). Every Cowork/Code turn is
 charged to your Copilot credits (`m365-copilot-api whoami` shows the monthly budget). Measured Dec 3–4 2026
 on Opus 5.5 at effort high: a short analysis of a CSV 16 credits, a Word document from a CSV 61, an edit
 to it 75, a small coding task on Code 11–14, a review of one commit on Code 227–265 a task. The default

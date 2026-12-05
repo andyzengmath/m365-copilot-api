@@ -7,7 +7,7 @@ import type { UploadFile } from "./runtime.js";
 // Files given with -i: read once, then sent the way each backend takes them.
 // Chat takes images as `image_url` parts and documents as `file` parts (the
 // proxy uploads those to OneDrive); the runtime takes uploads into the task's
-// workspace (docs/m365-copilot-api.md §14, a task's files).
+// workspace (the proxy's docs/m365-copilot-api.md §14, a task's files).
 
 /** The most one -i file may be: the CLI's own cap, not a runtime limit anyone measured. */
 export const MAX_INPUT_BYTES = 50 * 1024 * 1024;
