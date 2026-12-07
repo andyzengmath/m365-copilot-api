@@ -37,16 +37,21 @@ m365-copilot-api install-skill --global     # teach Claude Code, Codex, GitHub C
 ```
 
 To update: `git pull && git submodule update && pnpm install && pnpm build`, then `install-skill --global`
-again.
+again (on Windows, `node scripts/install.mjs` before it).
 
-On Windows, put two shims in a directory on PATH (such as `%USERPROFILE%\.local\bin`), as npm does: a
-`m365-copilot-api.cmd` for cmd and PowerShell, and an extensionless `m365-copilot-api` with LF line
-endings for Git Bash, which Claude Code's Bash tool runs:
+On Windows, run the CLI from a plain copy: `node scripts/install.mjs` copies the built CLI and every
+package it loads, at the installed versions, to `%USERPROFILE%\.local\share\m365-copilot-api\app`
+(`--dir` for another place), with no links. The checkout's `node_modules` is pnpm's junctions, and a
+process under Windows' RedirectionGuard won't follow a junction a non-admin user made: the Microsoft 365
+Copilot app's Code tab runs commands that way, and there the checkout's `dist\cli.mjs` fails with
+`Cannot find package 'zod'`. Then put two shims in a directory on PATH (such as `%USERPROFILE%\.local\bin`),
+as npm does: a `m365-copilot-api.cmd` for cmd and PowerShell, and an extensionless `m365-copilot-api` with
+LF line endings for Git Bash, which Claude Code's Bash tool runs:
 
 ```text
-m365-copilot-api.cmd    @node "C:\path\to\m365-copilot-api\dist\cli.mjs" %*
+m365-copilot-api.cmd    @node "%USERPROFILE%\.local\share\m365-copilot-api\app\dist\cli.mjs" %*
 m365-copilot-api        #!/bin/sh
-                        exec node "C:/path/to/m365-copilot-api/dist/cli.mjs" "$@"
+                        exec node "C:/Users/<you>/.local/share/m365-copilot-api/app/dist/cli.mjs" "$@"
 ```
 
 Sign-in reads the same environment as the proxy. If your proxy's start script sets `CHROMIUM_PATH` or

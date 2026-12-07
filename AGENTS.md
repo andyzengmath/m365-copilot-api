@@ -22,6 +22,8 @@ pnpm install
 pnpm build       # the proxy's core and proxy-lib, then the CLI (tests import their dist/)
 pnpm typecheck
 pnpm test        # unit tests: no sign-in, no network
+node scripts/install.mjs   # the plain copy the Windows shims run (README): pnpm's junctions don't
+                           # resolve under RedirectionGuard, as in the Copilot app's Code tab
 ```
 
 The live checks spend the user's quota: every Cowork/Code turn costs Copilot credits (a `review` about
