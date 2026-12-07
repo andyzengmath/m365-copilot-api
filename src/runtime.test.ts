@@ -98,6 +98,31 @@ describe("readRun", () => {
     expect(state).toMatchObject({ status: "in_progress", text: "working", error: null });
   });
 
+  it("keeps a bound message isolated while waiting for its delayed charge", async () => {
+    const text: string[] = [];
+    const tools: string[] = [];
+    const state = await readRun(events([
+      ev("rl", { st: "started", mid: "m1" }),
+      ev("dx", { t: "original answer" }),
+      ev("ts", { tn: "original-tool", d: "original evidence" }),
+      ev("rl", { st: "ok", mid: "m1" }),
+      ev("rl", { st: "started", mid: "m2" }),
+      ev("dx", { t: "LATER ANSWER" }),
+      ev("ts", { tn: "later-tool", d: "different run" }),
+      ev("cq", { d: 2, r: "m1", t: "run-1" }),
+    ]), {
+      messageId: "m1", now: () => 10000,
+      onText: (chunk) => { text.push(chunk); },
+      onStep: (step) => { tools.push(step.tool); },
+    });
+    expect(state).toMatchObject({
+      messageId: "m1", status: "completed", text: "original answer", credits: 2,
+      steps: [{ tool: "original-tool", detail: "original evidence" }],
+    });
+    expect(text).toEqual(["original answer"]);
+    expect(tools).toEqual(["original-tool"]);
+  });
+
   it("reads back the latest of several charged runs, with or without --wait (a --session follow-up)", async () => {
     // Every real run has its charge (`cq`); reading back used to stop at the first charged run.
     const history = [

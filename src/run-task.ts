@@ -18,6 +18,7 @@ export interface RuntimeTask {
   files: readonly InputFile[];
   model?: string;
   effort?: Effort;
+  strictSelection?: boolean;
   fast?: boolean;
   /** A task to continue (its ID); a new one otherwise. */
   session?: string;
@@ -70,14 +71,27 @@ export async function removeTask(ctx: Context, conv: Conversation, withFiles: bo
 }
 
 export async function runOnRuntime(ctx: Context, task: RuntimeTask): Promise<RuntimeReport> {
+  const strictFailure = (message: string) => new CliError("usage", message, {
+    code: "strict_selection_failed",
+    hints: ["Supply an explicit -m and --effort supported by `m365-copilot-api models --live`."],
+  });
+  if (task.strictSelection && (!task.model?.trim() || !task.effort)) {
+    throw strictFailure("--strict-selection requires an explicit model and reasoning effort.");
+  }
   const client = ctx.runtime();
   const { io } = ctx;
   const catalog = ctx.dryRun ? null : await client.catalog().catch((err: unknown) => {
+    if (task.strictSelection) throw strictFailure(`The live model catalog is unavailable: ${err instanceof Error ? err.message : err}`);
     io.stderr(`m365-copilot-api: the runtime's model list is unavailable (${err instanceof Error ? err.message : err}); using the default model.\n`);
     return null;
   });
-  const model = pickRuntimeModel(catalog?.models ?? null, task.model, task.fast, task.model ? (await loadCore()).runtimeModelFor : undefined);
+  const model = task.strictSelection
+    ? task.model!.trim()
+    : pickRuntimeModel(catalog?.models ?? null, task.model, task.fast, task.model ? (await loadCore()).runtimeModelFor : undefined);
   const entry = catalog?.models.find((m) => m.id === model);
+  if (task.strictSelection && !ctx.dryRun && (!entry || !entry.supported_effort_levels?.includes(task.effort!))) {
+    throw strictFailure(`The live catalog does not advertise ${model} at effort ${task.effort}. No task was opened.`);
+  }
   if (catalog && !entry) {
     throw new CliError("usage", `${model} isn't in the agent runtime's catalog now (${catalog.models.map((m) => m.id).join(", ")})`, { hints: ["Run `m365-copilot-api models --live`."] });
   }

@@ -81,7 +81,11 @@ export function chatParts(files: readonly InputFile[]): ContentPart[] {
 }
 
 /** The prompt from the positional words, then stdin under --stdin (both: the words, a blank line, stdin). */
-export async function promptFrom(words: readonly string[], useStdin: boolean, readStdin: () => Promise<string>): Promise<string> {
+export async function promptFrom(words: readonly string[], useStdin: boolean, readStdin: () => Promise<string>, verbatimStdin = false): Promise<string> {
+  if (verbatimStdin) {
+    if (!useStdin || words.length) throw usageError("--verbatim-stdin requires --stdin and no positional prompt.");
+    return readStdin();
+  }
   const prompt = words.join(" ").trim();
   if (!useStdin) return prompt;
   const piped = (await readStdin()).trim();

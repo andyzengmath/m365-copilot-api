@@ -16,6 +16,7 @@ export const PROXY_FLAG: FlagSpec = { name: "proxy", type: "string", placeholder
 
 const RUNTIME_FLAGS: FlagSpec[] = [
   { name: "effort", type: "string", choices: EFFORTS, placeholder: "<level>", description: "Reasoning effort on cowork/code: low, medium, high, xhigh (default), max" },
+  { name: "strict-selection", type: "boolean", description: "Require an explicit runtime model/effort in the live catalog; never lower effort or dispatch on unknown support" },
   { name: "fast", type: "boolean", description: "The Fast variant of the default runtime model: same model, faster, twice the credits" },
   { name: "timeout", type: "number", default: 30, placeholder: "<minutes>", description: "How long to wait for a runtime run" },
 ];
@@ -27,6 +28,7 @@ function generateFlags(defaultBackend: Backend): FlagSpec[] {
     { name: "input", short: "i", type: "list", placeholder: "<path>", description: "Attach a file: images, PDF, DOCX, XLSX, PPTX, text" },
     { name: "system", type: "string", placeholder: "<text>", description: "Instructions that come before the prompt" },
     { name: "stdin", type: "boolean", description: "Read the prompt (or the rest of it) from stdin" },
+    { name: "verbatim-stdin", type: "boolean", description: "Preserve stdin exactly, including whitespace; requires --stdin without a positional prompt" },
     { name: "keep", type: "boolean", description: "Keep the cowork/code task (it's deleted when done otherwise)" },
     ...RUNTIME_FLAGS,
     PROXY_FLAG,
@@ -71,7 +73,7 @@ async function askChat(ctx: Context, prompt: string, files: ReturnType<typeof re
 
 async function generateLike(ctx: Context, defaultBackend: Backend, requireInput: boolean): Promise<number> {
   const { io, args } = ctx;
-  const prompt = await promptFrom(args.positionals, args.flags.stdin === true, io.readStdin);
+  const prompt = await promptFrom(args.positionals, args.flags.stdin === true, io.readStdin, args.flags["verbatim-stdin"] === true);
   const files = readInputs(args.flags.input as string[], io.cwd);
   if (requireInput && files.length === 0) throw usageError("analyze needs at least one -i <file>");
   if (!prompt && files.length === 0) throw usageError("no prompt: give it as an argument, or pipe it with --stdin");
@@ -79,7 +81,18 @@ async function generateLike(ctx: Context, defaultBackend: Backend, requireInput:
   const backend = backendOf(ctx, defaultBackend);
   const model = args.flags.model as string | undefined;
   const system = (args.flags.system as string | undefined)?.trim();
-  if (backend === "chat") return askChat(ctx, question, files, chatModel(model), system);
+  if (backend === "chat") {
+    if (args.given.has("effort")) {
+      throw new CliError("usage", "Copilot Chat exposes no reasoning-effort control; --effort cannot be honored on this backend.", {
+        code: "effort_control_unavailable",
+        hints: ["Omit --effort for provider-managed Chat, or use --backend cowork with a live supported model."],
+      });
+    }
+    if (args.flags["strict-selection"] === true) {
+      throw new CliError("usage", "--strict-selection requires the cowork/code runtime's live effort catalog, not Chat.", { code: "strict_selection_failed" });
+    }
+    return askChat(ctx, question, files, chatModel(model), system);
+  }
 
   const report = await runOnRuntime(ctx, {
     mode: backend,
@@ -87,6 +100,7 @@ async function generateLike(ctx: Context, defaultBackend: Backend, requireInput:
     files,
     model,
     effort: args.flags.effort as Effort | undefined,
+    strictSelection: args.flags["strict-selection"] === true,
     fast: args.flags.fast === true,
     deleteAfter: args.flags.keep !== true,
     timeoutMinutes: args.flags.timeout as number,

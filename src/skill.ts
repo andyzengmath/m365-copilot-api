@@ -25,6 +25,12 @@ description: Use Microsoft 365 Copilot from the shell with m365-copilot-api. Use
 
 Each \`m365-copilot-api\` call on Chat starts a new M365 conversation, and M365 throttles conversations started, so run calls one at a time and don't loop them. The runtime's agent works in its own cloud workspace: it can't see or change files on this machine; attach what it needs with \`-i\`.
 
+Chat, including Fable, exposes no selectable reasoning effort. Its \`models\` rows say \`effort_control: "unexposed"\` and \`efforts: []\`; the provider's internal effort is unknown, not \`max\`. Explicit \`--effort\` on Chat is rejected rather than ignored.
+
+For exact runtime selection, pass the exact advertised runtime ID with \`-m\`, \`--effort\` and \`--strict-selection\`. This does not translate Chat aliases; it requires live advertised support and fails before opening/uploading/sending a task if the catalog or effort is missing. Normal commands can still translate aliases and lower unsupported effort. A dry run never verifies live capability.
+
+For checksummed UTF-8 packets, use \`--stdin --verbatim-stdin\` with \`generate\` or \`agent run\`. It preserves leading/trailing whitespace and line endings, and requires stdin without a positional prompt. Normal stdin behavior still trims surrounding whitespace.
+
 ## Commands
 
 \`\`\`text
@@ -32,8 +38,8 @@ m365-copilot-api generate [prompt] [-m model] [--backend chat|cowork|code] [-i f
 m365-copilot-api analyze [question] -i file [-i file]...          # files to the runtime's workspace; PDF, DOCX, XLSX, PPTX, images, text
 m365-copilot-api review [git diff args] [--stdin] [--focus text] [--session id]   # a code review on Code, following the code-review skill; prints it
 m365-copilot-api image [prompt] [--orientation landscape|portrait|square] [--out path]   # writes the picture, prints its path
-m365-copilot-api agent run [task] [--backend cowork|code] [-i file]... [--background] [--session id] [--download dir [--force]] [-m model] [--effort level]
-m365-copilot-api agent status <id> [--wait]                      # state, text, steps, credits of the task's latest run
+m365-copilot-api agent run [task] [--backend cowork|code] [-i file]... [--background] [--session id] [--download dir [--force]] [-m model] [--effort level] [--strict-selection]
+m365-copilot-api agent status <id> [--wait] [--message-id id]    # latest run, or one exact bound message
 m365-copilot-api agent files <id>                                # the task's files in the user's OneDrive: input/ uploads, output/ results
 m365-copilot-api agent download <id> [file]... [--out dir] [--force]   # downloads output/ (e.g. the .docx/.xlsx/.pptx it made), prints paths
 m365-copilot-api agent list [--limit n]                          # the user's Cowork/Code tasks, newest first
@@ -61,6 +67,8 @@ m365-copilot-api agent delete "$ID"                    # when done: tasks stay i
 \`\`\`
 
 \`agent run\` without \`--background\` streams the run and keeps the task; \`--download <dir>\` fetches what it made when it ends, \`--rm\` deletes the task afterwards. Downloads take only files in the task's own \`output/\` folder and don't replace a file that's already there unless \`--force\`. \`analyze\` and runtime \`generate\` delete their task when they finish unless \`--keep\`. Files given with \`-i\` are copied to the user's OneDrive (the task's folder) and can outlive the task: \`agent delete <id> --files\` removes the folder once the runtime has recorded it, minutes after a run.
+
+Bind research results to both task ID and \`message_id\`; \`agent status --message-id\` reads the original message even after a follow-up. Its \`model\`/\`effort\` stay null because the latest task snapshot need not describe that message; \`task_model\`/\`task_effort\` retain the separately labeled snapshot. A launch report's settings are requested settings, not observed model telemetry.
 
 ## Code review
 

@@ -32,7 +32,10 @@ function sse(events: [string, unknown][]): Response {
 }
 
 /** A runtime that lists the Dec 3 catalog, accepts a message and streams one run. */
-function fakeRuntime(seen: { url: string; init: RequestInit }[]): MainOptions["runtime"] {
+function fakeRuntime(
+  seen: { url: string; init: RequestInit }[],
+  models: { id: string; supported_effort_levels?: string[] }[] | null = ["gpt-6.2-sol-substrate", "opus-5.5", "opus-5.5-fast", "sonnet-5.5"].map((id) => ({ id })),
+): MainOptions["runtime"] {
   return (dryRun) =>
     new RuntimeClient({
       dryRun,
@@ -42,7 +45,10 @@ function fakeRuntime(seen: { url: string; init: RequestInit }[]): MainOptions["r
         seen.push({ url, init });
         const path = new URL(url).pathname;
         if (init.method === "DELETE") return new Response(null, { status: 204 });
-        if (path === "/v1/models") return Response.json({ models: ["gpt-6.2-sol-substrate", "opus-5.5", "opus-5.5-fast", "sonnet-5.5"].map((id) => ({ id })) });
+        if (path === "/v1/models") {
+          if (models === null) throw new Error("catalog unavailable");
+          return Response.json({ models });
+        }
         if (path === "/v1/messages") return Response.json({ id: "9-0" });
         if (path.endsWith("/files")) return Response.json({ workspace_url: "https://workspace/data.csv", file_id: "f1" });
         if (path === "/v1/tasks/live/detail") return Response.json({ task: { title: "t" }, snapshot: { odFolderDriveId: "b!d", odFolderItemId: "01F" } });
@@ -100,6 +106,98 @@ describe("m365-copilot-api", () => {
     expect(r.code).toBe(0);
     expect(r.stdout).toMatch(/^code-[0-9a-f-]{36}\n$/);
     expect(seen.some((s) => s.url.endsWith("/v1/subscribe"))).toBe(false);
+  });
+
+  it("rejects an explicit Chat effort rather than silently ignoring it", async () => {
+    const r = await run(["generate", "hi", "-m", "claude-fable", "--effort", "max", "--dry-run", "--agent-mode"]);
+    expect(r.code).toBe(2);
+    expect(JSON.parse(r.stderr)).toMatchObject({ code: "effort_control_unavailable", exit_code: 2 });
+    expect(r.stdout).toBe("");
+  });
+
+  it("strict selection rejects unsupported or unknown settings before opening a task", async () => {
+    for (const models of [
+      [{ id: "gpt-6.2-astra", supported_effort_levels: ["high", "xhigh"] }],
+      [{ id: "gpt-6.2-astra" }],
+      [{ id: "opus-5.5", supported_effort_levels: ["max"] }],
+      null,
+    ]) {
+      const seen: { url: string; init: RequestInit }[] = [];
+      const r = await run(["agent", "run", "hi", "-m", "gpt-6.2-astra", "--effort", "max", "--strict-selection", "--background", "--agent-mode"], { runtime: fakeRuntime(seen, models) });
+      expect(r.code).toBe(2);
+      expect(JSON.parse(r.stderr)).toMatchObject({ code: "strict_selection_failed", exit_code: 2 });
+      expect(seen.map((s) => new URL(s.url).pathname)).toEqual(["/v1/models"]);
+    }
+  });
+
+  it("strict selection requires explicit settings without signing in", async () => {
+    for (const flags of [["--effort", "max"], ["-m", "gpt-6.2-astra"]]) {
+      const seen: { url: string; init: RequestInit }[] = [];
+      const r = await run(["agent", "run", "hi", ...flags, "--strict-selection", "--agent-mode"], { runtime: fakeRuntime(seen) });
+      expect(JSON.parse(r.stderr)).toMatchObject({ code: "strict_selection_failed", exit_code: 2 });
+      expect(seen).toEqual([]);
+    }
+  });
+
+  it("strict selection sends exactly the supported Astra max settings", async () => {
+    const seen: { url: string; init: RequestInit }[] = [];
+    const r = await run(["agent", "run", "hi", "-m", "gpt-6.2-astra", "--effort", "max", "--strict-selection", "--background", "-o", "json"], {
+      runtime: fakeRuntime(seen, [{ id: "gpt-6.2-astra", supported_effort_levels: ["low", "max"] }]),
+    });
+    expect(r.code).toBe(0);
+    expect(JSON.parse(r.stdout)).toMatchObject({ model: "gpt-6.2-astra", effort: "max", status: "queued" });
+    const message = seen.find((s) => s.url.endsWith("/v1/messages"));
+    expect((message?.init.headers as Record<string, string>)["x-container-config"]).toBe("renderUi=true;durableArtifactsEnabled=true;acceptLanguage=en-us;model=gpt-6.2-astra:copilot;reasoningEffort=max");
+  });
+
+  it("submits verbatim UTF-8 packets unchanged through both runtime entry points", async () => {
+    const wire = "  Dispatch metadata.\r\n\r\nComplete source \u03b1.\r\nFinal line.\n";
+    for (const command of [
+      ["agent", "run", "--background"],
+      ["generate", "--backend", "cowork", "--keep"],
+    ]) {
+      const seen: { url: string; init: RequestInit }[] = [];
+      const r = await run([
+        ...command, "--stdin", "--verbatim-stdin", "-m", "gpt-6.2-astra",
+        "--effort", "max", "--strict-selection", "-o", "json",
+      ], {
+        runtime: fakeRuntime(seen, [{ id: "gpt-6.2-astra", supported_effort_levels: ["max"] }]),
+      }, wire);
+      expect(r.code).toBe(0);
+      const message = seen.find((s) => s.url.endsWith("/v1/messages"));
+      expect(JSON.parse(String(message?.init.body)).content).toEqual([{ type: "text", text: wire }]);
+    }
+  });
+
+  it("strict selection does not translate an alias into a different catalog ID", async () => {
+    const seen: { url: string; init: RequestInit }[] = [];
+    const r = await run(["agent", "run", "hi", "-m", "claude-opus-5.5", "--effort", "max", "--strict-selection", "--background", "--agent-mode"], {
+      runtime: fakeRuntime(seen, [{ id: "opus-5.5", supported_effort_levels: ["max"] }]),
+    });
+    expect(r.code).toBe(2);
+    expect(JSON.parse(r.stderr)).toMatchObject({ code: "strict_selection_failed" });
+    expect(seen.map((s) => new URL(s.url).pathname)).toEqual(["/v1/models"]);
+  });
+
+  it("reads a bound message instead of the latest run without misattributing its snapshot settings", async () => {
+    const runtime: MainOptions["runtime"] = (dryRun) => new RuntimeClient({
+      dryRun, endpoint: "https://rt.example", getToken: async () => jwt({ tid: "t", oid: "o" }),
+      fetch: (async (url: string) => {
+        if (url.includes("/v1/tasks/live/detail")) return Response.json({ snapshot: { activeModel: "opus-5.5", reasoningEffort: "medium", costCredits: 9 } });
+        return sse([
+          ["rl", { st: "started", mid: "m1" }], ["dx", { t: "original answer" }],
+          ["rl", { st: "ok", mid: "m1" }], ["cq", { d: 2, r: "m1", t: "run-1" }],
+          ["rl", { st: "started", mid: "m2" }], ["dx", { t: "later answer" }],
+          ["rl", { st: "ok", mid: "m2" }], ["cq", { d: 7, r: "m2", t: "run-2" }],
+        ]);
+      }) as typeof fetch,
+    });
+    const r = await run(["agent", "status", "3f6c2d1a-8b4e-4c7a-9d2f-5e1b0a7c4d93", "--message-id", "m1", "-o", "json"], { runtime });
+    expect(r.code).toBe(0);
+    expect(JSON.parse(r.stdout)).toMatchObject({
+      message_id: "m1", text: "original answer", credits: 2,
+      model: null, effort: null, task_model: "opus-5.5", task_effort: "medium",
+    });
   });
 
   it("reviews a diff on Code, sending the review skill's guides for the languages it touches", async () => {

@@ -18,7 +18,7 @@ export const modelsCommand: Command = {
       const budget = meteredBudgetOf(id) ?? CHAT_ALSO_METERED[id] ?? null;
       return budget ? METERED_BUDGETS[budget].label : null;
     };
-    const chat = listModelEntries(["chat"]).map((m) => ({ id: m.base, window: m.window ?? null, credits: m.credits, allowance: allowanceOf(m.base) }));
+    const chat = listModelEntries(["chat"]).map((m) => ({ id: m.base, window: m.window ?? null, credits: m.credits, allowance: allowanceOf(m.base), efforts: [], effort_control: "unexposed" }));
     if (ctx.args.flags.live !== true || ctx.dryRun) {
       const runtime = listModelEntries(["cowork"], null).map((m) => ({ id: m.runtimeModel ?? m.base, alias: m.base, window: m.window ?? null }));
       if (ctx.format === "json") {

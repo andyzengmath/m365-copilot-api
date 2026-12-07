@@ -80,9 +80,11 @@ const RUN_FLAGS: FlagSpec[] = [
   { name: "backend", short: "b", type: "string", choices: ["cowork", "code"], default: "cowork", placeholder: "<cowork|code>", description: "Cowork (documents, research, web) or Code (coding)" },
   { name: "model", short: "m", type: "string", placeholder: "<id>", description: "The runtime's model (default: the best it lists, Fable when listed, else Opus 5.5); `m365-copilot-api models --live` lists them" },
   { name: "effort", type: "string", choices: EFFORTS, placeholder: "<level>", description: "Reasoning effort: low, medium, high, xhigh (default), max" },
+  { name: "strict-selection", type: "boolean", description: "Require an explicit model/effort in the live catalog; fail before opening a task instead of lowering effort" },
   { name: "fast", type: "boolean", description: "The default model's Fast variant: same model, faster, twice the credits" },
   { name: "input", short: "i", type: "list", placeholder: "<path>", description: "Upload a file into the task's workspace" },
   { name: "stdin", type: "boolean", description: "Read the task (or the rest of it) from stdin" },
+  { name: "verbatim-stdin", type: "boolean", description: "Preserve stdin exactly, including whitespace; requires --stdin without a positional task" },
   { name: "session", short: "s", type: "string", placeholder: "<id>", description: "Continue this task (its history stays on the server)" },
   { name: "background", type: "boolean", description: "Queue the run and print its ID; the run goes on without this process" },
   { name: "download", type: "string", placeholder: "<dir>", description: "When the run ends, download what the agent made (the task's output/ files) into <dir>" },
@@ -104,7 +106,7 @@ export const agentRunCommand: Command = {
   ],
   async run(ctx) {
     const { io, args } = ctx;
-    const prompt = await promptFrom(args.positionals, args.flags.stdin === true, io.readStdin);
+    const prompt = await promptFrom(args.positionals, args.flags.stdin === true, io.readStdin, args.flags["verbatim-stdin"] === true);
     if (!prompt) throw usageError("no task: give it as an argument, or pipe it with --stdin");
     const session = (args.flags.session as string | undefined)?.trim();
     let mode = args.flags.backend as RuntimeMode;
@@ -119,6 +121,7 @@ export const agentRunCommand: Command = {
       files: readInputs(args.flags.input as string[], io.cwd),
       model: args.flags.model as string | undefined,
       effort: args.flags.effort as Effort | undefined,
+      strictSelection: args.flags["strict-selection"] === true,
       fast: args.flags.fast === true,
       session,
       background,
@@ -158,6 +161,7 @@ export const agentStatusCommand: Command = {
   args: "<id>",
   flags: [
     { name: "wait", short: "w", type: "boolean", description: "Wait until the run ends" },
+    { name: "message-id", type: "string", placeholder: "<id>", description: "Read this exact message's run, not the latest; snapshot settings remain labeled as task settings" },
     { name: "timeout", type: "number", default: 30, placeholder: "<minutes>", description: "How long --wait waits" },
   ],
   examples: ["m365-copilot-api agent status 3f6c2d1a-8b4e-4c7a-9d2f-5e1b0a7c4d93", 'm365-copilot-api agent status "$ID" --wait -o json'],
@@ -165,6 +169,8 @@ export const agentStatusCommand: Command = {
     const { io, args } = ctx;
     const id = args.positionals[0];
     if (!id) throw usageError("agent status needs the task's ID", "Run `m365-copilot-api agent list` for your tasks.");
+    const messageId = (args.flags["message-id"] as string | undefined)?.trim();
+    if (args.given.has("message-id") && !messageId) throw usageError("--message-id must not be empty.");
     const client = ctx.runtime();
     const conv = await client.resume(id);
     const detail = ctx.dryRun ? null : await client.detail(conv);
@@ -180,20 +186,23 @@ export const agentStatusCommand: Command = {
       const onBytes = () => { lastByte = Date.now(); };
       // Under --wait a dropped stream is subscribed again; a snapshot reads what one subscription gives.
       const stream = wait ? client.eventsResuming(conv, "0-0", ac.signal, onBytes) : client.events(conv, "0-0", ac.signal, onBytes);
-      const state = await readRun(stream, { follow: wait, signal: ac.signal, lastActivity: () => lastByte });
+      const state = await readRun(stream, { messageId, follow: wait, signal: ac.signal, lastActivity: () => lastByte });
       if (ctx.dryRun) return dryRunOut(ctx);
       // Read again once the run has ended under --wait: its credits and title settle then.
       const latest = wait ? (await client.detail(conv).catch(() => null)) ?? detail : detail;
       const snapshot = (latest?.snapshot ?? {}) as Record<string, unknown>;
       const cost = typeof snapshot.costCredits === "number" ? snapshot.costCredits : null;
-      const model = typeof snapshot.activeModel === "string" ? snapshot.activeModel : null;
-      const effort = typeof snapshot.reasoningEffort === "string" && snapshot.reasoningEffort ? snapshot.reasoningEffort : null;
+      const taskModel = typeof snapshot.activeModel === "string" ? snapshot.activeModel : null;
+      const taskEffort = typeof snapshot.reasoningEffort === "string" && snapshot.reasoningEffort ? snapshot.reasoningEffort : null;
+      const model = messageId ? null : taskModel;
+      const effort = messageId ? null : taskEffort;
       const task = (latest?.task ?? {}) as Record<string, unknown>;
       const title = state.title ?? (typeof task.title === "string" ? task.title : null);
-      const report = { id: conv.key, backend: conv.mode, status: state.status, title, model, effort, text: state.text, steps: state.steps, tool_calls: state.toolCalls, credits: state.credits, task_credits: cost, message_id: state.messageId, error: state.error };
+      const report = { id: conv.key, backend: conv.mode, status: state.status, title, model, effort, task_model: taskModel, task_effort: taskEffort, settings_provenance: "latest_task_snapshot", text: state.text, steps: state.steps, tool_calls: state.toolCalls, credits: state.credits, task_credits: cost, message_id: state.messageId, error: state.error };
       if (ctx.format === "json") io.stdout(jsonLine(report));
       else {
-        const parts = [conv.mode, ...(model ? [model] : []), ...(effort ? [`effort ${effort}`] : []), state.status, `${state.steps.length} step${state.steps.length === 1 ? "" : "s"}`, `${+(cost ?? state.credits).toFixed(2)} credits${cost !== null ? " (task)" : ""}`];
+        const displayCost = messageId ? state.credits : cost ?? state.credits;
+        const parts = [conv.mode, ...(model ? [model] : []), ...(effort ? [`effort ${effort}`] : []), state.status, `${state.steps.length} step${state.steps.length === 1 ? "" : "s"}`, `${+displayCost.toFixed(2)} credits${!messageId && cost !== null ? " (task)" : ""}`];
         io.stderr(`[${parts.join(" · ")}]${title ? ` ${title}` : ""}\n`);
         for (const s of state.steps) io.stderr(`- ${s.tool}${s.detail ? `: ${s.detail}` : ""}\n`);
         if (state.text) io.stdout(state.text.endsWith("\n") ? state.text : `${state.text}\n`);

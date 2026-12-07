@@ -65,7 +65,7 @@ m365-copilot-api analyze [question] -i f    A question over files (PDF, DOCX, XL
 m365-copilot-api review [git diff args]     A code review of a change on Code, following your code-review skill; prints it (--stdin for a piped diff)
 m365-copilot-api image [prompt]             Draw a picture (M365's image tool); writes it, prints the path
 m365-copilot-api agent run [task]           A task for Cowork (default) or Code: streams it, or --background prints its ID
-m365-copilot-api agent status <id>          The task's latest run: state, text, the agent's steps, credits (--wait blocks)
+m365-copilot-api agent status <id>          Latest run, or the original --message-id: state, text, steps, credits (--wait blocks)
 m365-copilot-api agent files <id>           The task's files in your OneDrive: input/ (uploads), output/ (what it made)
 m365-copilot-api agent download <id>        Downloads output/ (the .docx/.xlsx/.pptx the agent made) and prints the paths
 m365-copilot-api agent list                 Your Cowork and Code tasks, newest first
@@ -83,7 +83,9 @@ error, 3 sign-in error. A run that ended `failed` exits 0 under `agent run`/`age
 
 Stdout carries only the result (the answer, a path, the JSON); the runtime agent's steps (`- Bash: …`,
 `- web_search: …`) and the run's summary (`[cowork · opus-5.5 · effort xhigh · completed · 3 tool calls ·
-20.1 credits · id …]`) go to stderr. `agent status` shows the model and effort the task ran with.
+20.1 credits · id …]`) go to stderr. With `agent status --message-id`, `model`/`effort` stay null:
+the latest task snapshot is separately labeled `task_model`/`task_effort`, not per-message telemetry.
+Launch settings are requested/effective CLI settings, not observed provider identity.
 
 ## Examples
 
@@ -163,6 +165,27 @@ Each backend defaults to the best model it has, credits or not:
   link is the model's text, and a prompt injection can write one), and it's saved under Graph's name.
   Hidden files and folders (`.github/…`) are refused, and a file that's already there is kept unless
   `--force`.
+
+Chat, including Fable, exposes no selectable reasoning effort. `models` reports `efforts: []` and
+`effort_control: "unexposed"` for Chat; internal effort is unknown. Explicit Chat `--effort` is rejected,
+not silently ignored.
+
+For exact runtime model/effort requests, use an advertised runtime ID and `--strict-selection`:
+
+```sh
+m365-copilot-api agent run "One bounded task" -m gpt-6.2-astra --effort max --strict-selection --background -o json
+m365-copilot-api agent status "$ID" --message-id "$MESSAGE_ID" --wait -o json
+```
+
+Strict selection requires explicit model/effort and a live catalog, and fails before task
+opening, uploads, or message submission when support is unavailable. It does not translate Chat
+aliases or lower effort. Normal non-strict runtime commands retain their existing selection rules.
+Dry runs cannot establish live support. Preserve both returned task ID and `message_id`; reading
+the latest run after a follow-up does not recover the originally requested message.
+
+For frozen UTF-8 packets, `generate` and `agent run` accept `--stdin --verbatim-stdin`.
+This preserves leading/trailing whitespace and line endings exactly, and rejects positional
+prompt words. Without this opt-in, stdin retains its normal surrounding-whitespace trimming.
 
 ## What it costs
 

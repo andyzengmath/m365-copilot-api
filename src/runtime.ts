@@ -487,7 +487,10 @@ export async function readRun(events: AsyncIterable<SseEvent>, options: ReadRunO
         case "rl": {
           const mid = typeof d.mid === "string" ? d.mid : null;
           if (d.st === "started") {
-            if (fixed && mid !== fixed) break;
+            if (fixed && mid !== fixed) {
+              started = false;
+              break;
+            }
             if (!fixed && mid !== state.messageId) {
               // A later run: the state follows the latest one.
               state.messageId = mid;
