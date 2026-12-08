@@ -41,7 +41,8 @@ again (on Windows, `node scripts/install.mjs` before it).
 
 On Windows, run the CLI from a plain copy: `node scripts/install.mjs` copies the built CLI and every
 package it loads, at the installed versions, to `%USERPROFILE%\.local\share\m365-copilot-api\app`
-(`--dir` for another place), with no links. The checkout's `node_modules` is pnpm's junctions, and a
+(`--dir` for another place), with no links. It refuses a build older than its sources, and leaves a
+copy that's in use as it is. The checkout's `node_modules` is pnpm's junctions, and a
 process under Windows' RedirectionGuard won't follow a junction a non-admin user made: the Microsoft 365
 Copilot app's Code tab runs commands that way, and there the checkout's `dist\cli.mjs` fails with
 `Cannot find package 'zod'`. Then put two shims in a directory on PATH (such as `%USERPROFILE%\.local\bin`),
