@@ -10,9 +10,9 @@
 //
 // Then point the shims (README) at <dir>/dist/cli.mjs. Run it again after each build.
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve, sep } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -21,11 +21,32 @@ const target = resolve(dirArg > 0 && process.argv[dirArg + 1] ? process.argv[dir
 const staging = `${target}.staging`;
 
 function fail(message) {
+  rmSync(staging, { recursive: true, force: true });
   process.stderr.write(`install: ${message}\n`);
   process.exit(1);
 }
 
 const readPackage = (dir) => JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+
+/** The newest file under `dir` that `keep` accepts: [mtime, path], or [0, null] for none. */
+function newest(dir, keep = () => true) {
+  let best = [0, null];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    const found = entry.isDirectory() ? newest(path, keep) : keep(path) ? [statSync(path).mtimeMs, path] : [0, null];
+    if (found[0] > best[0]) best = found;
+  }
+  return best;
+}
+
+/** A workspace package's build must be newer than its sources (tests aside): copying a stale
+ *  dist/ would install what the checkout no longer is. */
+function assertBuilt(dir) {
+  if (!existsSync(join(dir, "src")) || !existsSync(join(dir, "dist"))) return;
+  const [srcTime, srcFile] = newest(join(dir, "src"), (p) => /\.[cm]?tsx?$/.test(p) && !/\.test\.[cm]?tsx?$/.test(p));
+  const [distTime] = newest(join(dir, "dist"));
+  if (srcTime > distTime) fail(`${relative(root, srcFile)} is newer than ${relative(root, join(dir, "dist"))}: run \`pnpm build\` first`);
+}
 
 /** The folder Node loads `name` from when `fromDir` (a real path) imports it, as a real path. */
 function findPackage(name, fromDir) {
@@ -40,6 +61,7 @@ function findPackage(name, fromDir) {
 function copyPackage(from, to) {
   const pkg = readPackage(from);
   const published = from.split(sep).includes("node_modules") ? null : pkg.files;
+  if (published) assertBuilt(from);
   mkdirSync(to, { recursive: true });
   const entries = published ? ["package.json", ...published] : readdirSync(from).filter((e) => e !== "node_modules");
   for (const entry of entries) {
@@ -100,11 +122,26 @@ if (links.length) fail(`the copy still has links, e.g. ${links[0]}`);
 const check = spawnSync(process.execPath, ["--input-type=module", "-e", `await import(${JSON.stringify(pathToFileURL(join(staging, "dist", "index.mjs")).href)})`], { encoding: "utf8" });
 if (check.status !== 0) fail(`the copy doesn't load:\n${check.stderr}`);
 
-const old = `${target}.old`;
-rmSync(old, { recursive: true, force: true });
-if (existsSync(target)) renameSync(target, old);
+// Swap it in. Windows won't rename a folder a running process uses (its working directory, a file
+// it holds open), so a copy in use stays as it is: run this again once nothing runs from it.
+let old = `${target}.old`;
+try {
+  rmSync(old, { recursive: true, force: true });
+} catch {
+  old = `${target}.old-${Date.now()}`; // an earlier copy still in use
+}
+try {
+  if (existsSync(target)) renameSync(target, old);
+} catch (err) {
+  fail(`can't replace ${target} (${err.code ?? err.message}): close what runs m365-copilot-api from it, then run this again`);
+}
 renameSync(staging, target);
-rmSync(old, { recursive: true, force: true });
+try {
+  rmSync(old, { recursive: true, force: true });
+} catch {
+  process.stderr.write(`install: left the previous copy in ${old}; delete it once nothing runs from it\n`);
+}
 
-process.stdout.write(`Installed m365-copilot-api ${readPackage(target).version} with ${hoisted.size} packages to ${target}\n`);
+const commit = spawnSync("git", ["-C", root, "rev-parse", "--short", "HEAD"], { encoding: "utf8" }).stdout?.trim();
+process.stdout.write(`Installed m365-copilot-api ${readPackage(target).version}${commit ? ` (${commit})` : ""} with ${hoisted.size} packages to ${target}\n`);
 process.stdout.write(`Point the shims at ${join(target, "dist", "cli.mjs")}\n`);
