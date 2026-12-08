@@ -21,3 +21,5 @@ jobs:
       - run: pnpm build
       - run: pnpm typecheck
       - run: pnpm test
+      # The plain copy the Windows shims run: it must hold no links and load on its own.
+      - run: node scripts/install.mjs --dir "$RUNNER_TEMP/m365-copilot-api" && node "$RUNNER_TEMP/m365-copilot-api/dist/cli.mjs" --version
