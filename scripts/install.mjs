@@ -12,7 +12,7 @@
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -20,13 +20,19 @@ const dirArg = process.argv.indexOf("--dir");
 const target = resolve(dirArg > 0 && process.argv[dirArg + 1] ? process.argv[dirArg + 1] : join(homedir(), ".local", "share", "m365-copilot-api", "app"));
 const staging = `${target}.staging`;
 
+const readPackage = (dir) => JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+
 function fail(message) {
   rmSync(staging, { recursive: true, force: true });
   process.stderr.write(`install: ${message}\n`);
   process.exit(1);
 }
 
-const readPackage = (dir) => JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+// The swap below moves the target aside and deletes it, so it must be an earlier copy or new.
+const inside = (dir, parent) => !relative(parent, dir).startsWith("..") && !isAbsolute(relative(parent, dir));
+const isCopy = (dir) => existsSync(join(dir, "dist", "cli.mjs")) && (() => { try { return readPackage(dir).name === "m365-copilot-api"; } catch { return false; } })();
+if (inside(root, target)) fail(`--dir ${target} holds the checkout: pick a folder outside it`);
+if (existsSync(target) && readdirSync(target).length && !isCopy(target)) fail(`${target} isn't an earlier copy of m365-copilot-api: pick a new or empty --dir`);
 
 /** The newest file under `dir` that `keep` accepts: [mtime, path], or [0, null] for none. */
 function newest(dir, keep = () => true) {
@@ -87,7 +93,11 @@ while (queue.length) {
     const real = findPackage(name, from);
     if (!real) {
       if (optional) continue;
-      fail(`${name}, needed by ${pkg.name}, isn't installed: run \`pnpm install\``);
+      // A link that's there but unreadable: this process can't follow pnpm's junctions (RedirectionGuard).
+      const linked = (() => { try { return lstatSync(join(from, "node_modules", name)).isSymbolicLink(); } catch { return false; } })();
+      fail(linked
+        ? `can't follow pnpm's link to ${name} from this process (Windows RedirectionGuard, as in the Copilot app's Code tab): run this from a normal terminal`
+        : `${name}, needed by ${pkg.name}, isn't installed: run \`pnpm install\``);
     }
     let dest;
     if (!hoisted.has(name)) {
