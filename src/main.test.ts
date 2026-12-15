@@ -108,11 +108,52 @@ describe("m365-copilot-api", () => {
     expect(seen.some((s) => s.url.endsWith("/v1/subscribe"))).toBe(false);
   });
 
-  it("rejects an explicit Chat effort rather than silently ignoring it", async () => {
-    const r = await run(["generate", "hi", "-m", "claude-fable", "--effort", "max", "--dry-run", "--agent-mode"]);
+  it("rejects --effort on a Chat model without thinking levels rather than silently ignoring it", async () => {
+    const r = await run(["generate", "hi", "-m", "claude-opus-5.5", "--effort", "max", "--dry-run", "--agent-mode"]);
     expect(r.code).toBe(2);
     expect(JSON.parse(r.stderr)).toMatchObject({ code: "effort_control_unavailable", exit_code: 2 });
     expect(r.stdout).toBe("");
+  });
+
+  it("sends --effort on Chat as the thinking level of gpt-6.3-astra and claude-fable, gpt-6.3-astra's prompt in one turn", async () => {
+    const seen: { body: any; chunk: string | undefined }[] = [];
+    const chatTarget = { app: { fetch: async (req: Request) => {
+      seen.push({ body: JSON.parse(await req.text()), chunk: process.env.M365_TURN_CHUNK_BYTES });
+      return new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: "ok" }, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`, { headers: { "content-type": "text/event-stream" } });
+    } } };
+    expect(await run(["generate", "hi", "-m", "gpt-6.3-astra", "--effort", "max"], { chatTarget })).toMatchObject({ code: 0, stdout: "ok\n" });
+    expect(await run(["generate", "hi", "-m", "claude-fable", "--effort", "high"], { chatTarget })).toMatchObject({ code: 0 });
+    expect(seen.map((s) => [s.body.model, s.body.reasoning_effort, s.chunk])).toEqual([["gpt-6.3-astra", "max", "0"], ["claude-fable", "high", undefined]]);
+    expect(process.env.M365_TURN_CHUNK_BYTES).toBeUndefined();
+  });
+
+  it("strict selection on Chat needs the web client's selector to offer the model at that level, before anything is sent", async () => {
+    const astra = { tone: "Gpt_63_Astra_Reasoning", title: "GPT-6.3 Astra", levels: ["low", "medium", "high", "xhigh", "max"], defaultLevel: "medium", credits: true };
+    const sent: unknown[] = [];
+    const chatTarget = { app: { fetch: async () => (sent.push(1), new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: "ok" }, finish_reason: "stop" }] })}\n\n`, { headers: { "content-type": "text/event-stream" } })) } };
+    const argv = ["generate", "hi", "-m", "gpt-6.3-astra", "--effort", "max", "--strict-selection", "--agent-mode"];
+    expect((await run(argv, { chatTarget, chatSelector: async () => [astra] })).code).toBe(0);
+    for (const chatSelector of [async () => [{ ...astra, tone: "Claude_Opus" }], async () => [{ ...astra, levels: ["low", "medium"] }], async () => { throw new Error("HTTP 401"); }]) {
+      const r = await run(argv, { chatTarget, chatSelector });
+      expect(r.code).toBe(2);
+      expect(JSON.parse(r.stderr)).toMatchObject({ code: "strict_selection_failed" });
+    }
+    const noEffort = await run(["generate", "hi", "-m", "gpt-6.3-astra", "--strict-selection", "--agent-mode"], { chatTarget, chatSelector: async () => [astra] });
+    expect(JSON.parse(noEffort.stderr)).toMatchObject({ code: "strict_selection_failed" });
+    expect(sent).toHaveLength(1);
+  });
+
+  it("lists each Chat model's efforts, and under --live the ones the web client's selector offers now", async () => {
+    const row = (out: string, id: string) => JSON.parse(out).chat.models.find((m: { id: string }) => m.id === id);
+    const table = await run(["models", "-o", "json"]);
+    expect(row(table.stdout, "gpt-6.3-astra")).toMatchObject({ efforts: ["low", "medium", "high", "xhigh", "max"], effort_control: "thinking_level", one_turn_chars: 2_600_000 });
+    expect(row(table.stdout, "gpt-6.2-astra")).toMatchObject({ efforts: [], effort_control: "unexposed", one_turn_chars: null });
+    const seen: { url: string; init: RequestInit }[] = [];
+    const chatSelector = async () => [{ tone: "Gpt_63_Astra_Reasoning", title: "GPT-6.3 Astra", levels: ["low", "medium", "high", "xhigh", "max"], defaultLevel: "medium", credits: true }];
+    const live = await run(["models", "--live", "-o", "json"], { runtime: fakeRuntime(seen), chatSelector });
+    expect(JSON.parse(live.stdout).chat.live).toBe(true);
+    expect(row(live.stdout, "gpt-6.3-astra")).toMatchObject({ offered: true, efforts: ["low", "medium", "high", "xhigh", "max"], default_effort: "medium" });
+    expect(row(live.stdout, "claude-fable")).toMatchObject({ offered: false, efforts: [], effort_control: "unexposed" });
   });
 
   it("strict selection rejects unsupported or unknown settings before opening a task", async () => {

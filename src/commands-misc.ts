@@ -1,6 +1,6 @@
 import { jsonLine } from "./io.js";
 import { loadCore } from "./lazy.js";
-import { CHAT_ALSO_METERED, CHAT_DEFAULT_MODEL, DEFAULT_EFFORT, pickRuntimeModel } from "./models.js";
+import { CHAT_ALSO_METERED, CHAT_DEFAULT_MODEL, CHAT_ONE_TURN_CHARS, DEFAULT_EFFORT, pickRuntimeModel } from "./models.js";
 import { VERSION, type Command } from "./registry.js";
 import { HARNESSES, harnessIds, installSkill, selectHarnesses } from "./skill.js";
 
@@ -8,25 +8,54 @@ export const modelsCommand: Command = {
   name: "models",
   summary: "The models each backend runs, and the defaults",
   args: "",
-  flags: [{ name: "live", type: "boolean", description: "Ask the agent runtime for its catalog now (it changes; no credits spent)" }],
+  flags: [{ name: "live", type: "boolean", description: "Ask the agent runtime for its catalog and the web client for its model selector now (they change; no credits spent)" }],
   examples: ["m365-copilot-api models", "m365-copilot-api models --live -o json"],
   async run(ctx) {
     const { io } = ctx;
-    const { listModelEntries, formatWindow, meteredBudgetOf, METERED_BUDGETS } = await loadCore();
+    const { listModelEntries, formatWindow, meteredBudgetOf, METERED_BUDGETS, thinkingLevelsForModel, getToneForModel } = await loadCore();
     // A metered Chat model's turns each draw a small daily and weekly allowance (the budget's label).
     const allowanceOf = (id: string): string | null => {
       const budget = meteredBudgetOf(id) ?? CHAT_ALSO_METERED[id] ?? null;
       return budget ? METERED_BUDGETS[budget].label : null;
     };
-    const chat = listModelEntries(["chat"]).map((m) => ({ id: m.base, window: m.window ?? null, credits: m.credits, allowance: allowanceOf(m.base), efforts: [], effort_control: "unexposed" }));
+    const live = ctx.args.flags.live === true && !ctx.dryRun;
+    // Live, a Chat model's efforts are the thinking levels the selector offers its tone now that the
+    // proxy sends (thinkingLevelsForModel); otherwise the proxy's table.
+    let selector: Awaited<ReturnType<typeof ctx.chatSelector>> | null = null;
+    let selectorError: string | null = null;
+    if (live) selector = await ctx.chatSelector().catch((err) => ((selectorError = err instanceof Error ? err.message : String(err)), null));
+    const chat = listModelEntries(["chat"]).map((m) => {
+      const table = [...thinkingLevelsForModel(m.base)];
+      const item = selector?.find((i) => i.tone === getToneForModel(m.base));
+      const efforts = selector ? (item?.levels ?? []).filter((l) => table.includes(l)) : table;
+      return {
+        id: m.base,
+        window: m.window ?? null,
+        credits: m.credits,
+        allowance: allowanceOf(m.base),
+        efforts,
+        effort_control: efforts.length ? "thinking_level" : "unexposed",
+        ...(efforts.length ? { default_effort: item?.defaultLevel ?? null } : {}),
+        one_turn_chars: CHAT_ONE_TURN_CHARS[m.base] ?? null,
+        ...(selector ? { offered: !!item } : {}),
+      };
+    });
+    const chatSection = {
+      default: CHAT_DEFAULT_MODEL,
+      models: chat,
+      live: !!selector,
+      ...(selectorError ? { selector_error: selectorError } : {}),
+    };
+    const chatLine = (m: (typeof chat)[number]) =>
+      `  ${m.id.padEnd(24)} ${m.window ? `${formatWindow(m.window)} tokens` : ""}${m.credits ? "  credits" : ""}${m.allowance ? `  allowance (${m.allowance})` : ""}${m.efforts.length ? `  effort ${m.efforts.join("/")}` : ""}${"offered" in m && !m.offered ? "  (not in the web client's selector now)" : ""}\n`;
     if (ctx.args.flags.live !== true || ctx.dryRun) {
       const runtime = listModelEntries(["cowork"], null).map((m) => ({ id: m.runtimeModel ?? m.base, alias: m.base, window: m.window ?? null }));
       if (ctx.format === "json") {
-        io.stdout(jsonLine({ chat: { default: CHAT_DEFAULT_MODEL, models: chat }, runtime: { default: pickRuntimeModel(null), default_effort: DEFAULT_EFFORT, models: runtime, live: false } }));
+        io.stdout(jsonLine({ chat: chatSection, runtime: { default: pickRuntimeModel(null), default_effort: DEFAULT_EFFORT, models: runtime, live: false } }));
         return 0;
       }
-      io.stdout(`Chat (default ${CHAT_DEFAULT_MODEL}; "allowance": each turn draws a small daily and weekly allowance, "credits": Copilot credits):\n`);
-      for (const m of chat) io.stdout(`  ${m.id.padEnd(24)} ${m.window ? `${formatWindow(m.window)} tokens` : ""}${m.credits ? "  credits" : ""}${m.allowance ? `  allowance (${m.allowance})` : ""}\n`);
+      io.stdout(`Chat (default ${CHAT_DEFAULT_MODEL}; "allowance": each turn draws a small daily and weekly allowance, "credits": Copilot credits, "effort": its thinking levels):\n`);
+      for (const m of chat) io.stdout(chatLine(m));
       io.stdout(`Cowork / Code (credits; default the best listed, Fable, else ${pickRuntimeModel(null)}, at effort ${DEFAULT_EFFORT}). Run --live for what's listed now:\n`);
       for (const m of runtime) io.stdout(`  ${m.id.padEnd(24)} ${m.window ? `${formatWindow(m.window)} tokens` : ""}\n`);
       return 0;
@@ -44,9 +73,13 @@ export const modelsCommand: Command = {
       default: m.id === best,
     }));
     if (ctx.format === "json") {
-      io.stdout(jsonLine({ chat: { default: CHAT_DEFAULT_MODEL, models: chat }, runtime: { default: best, default_effort: DEFAULT_EFFORT, models: rows, live: true } }));
+      io.stdout(jsonLine({ chat: chatSection, runtime: { default: best, default_effort: DEFAULT_EFFORT, models: rows, live: true } }));
       return 0;
     }
+    io.stdout(selector
+      ? `Chat, efforts as the web client's model selector offers them now:\n`
+      : `Chat (the web client's model selector was unavailable: ${selectorError}; efforts from the proxy's table):\n`);
+    for (const m of chat.filter((c) => c.efforts.length || ("offered" in c && c.offered))) io.stdout(chatLine(m));
     io.stdout(`Cowork / Code, live (default ${best}, effort ${DEFAULT_EFFORT}):\n`);
     for (const r of rows) {
       io.stdout(`  ${r.id.padEnd(24)} ${String(r.name).padEnd(22)} ${String(r.provider ?? "").padEnd(10)} x${r.credit_multiplier ?? "?"}  effort ${r.efforts.join("/")}${r.default ? "  <- default" : ""}\n`);

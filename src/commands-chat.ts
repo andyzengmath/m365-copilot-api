@@ -1,11 +1,12 @@
 import { writeFileSync } from "node:fs";
 import { extname, resolve } from "node:path";
 import type { FlagSpec } from "./args.js";
-import { chatBody, chatComplete, chatUrl, generateImage, type ChatMessage } from "./chat.js";
+import { chatBody, chatComplete, chatUrl, generateImage, withWholeTurns, type ChatMessage } from "./chat.js";
 import { CliError, usageError } from "./errors.js";
 import { chatParts, promptFrom, readInputs } from "./inputs.js";
 import { jsonLine } from "./io.js";
-import { CHAT_DEFAULT_MODEL, EFFORTS, type Effort } from "./models.js";
+import { loadCore } from "./lazy.js";
+import { CHAT_DEFAULT_MODEL, CHAT_ONE_TURN_CHARS, EFFORTS, type Effort } from "./models.js";
 import type { Command, Context } from "./registry.js";
 import { dryRunReport, reportRun, runOnRuntime } from "./run-task.js";
 import type { RuntimeMode } from "./runtime.js";
@@ -15,8 +16,8 @@ type Backend = "chat" | RuntimeMode;
 export const PROXY_FLAG: FlagSpec = { name: "proxy", type: "string", placeholder: "<url>", description: "Send Chat turns through a running proxy (e.g. http://127.0.0.1:4143/v1) instead of in process; env M365_COPILOT_API_PROXY" };
 
 const RUNTIME_FLAGS: FlagSpec[] = [
-  { name: "effort", type: "string", choices: EFFORTS, placeholder: "<level>", description: "Reasoning effort on cowork/code: low, medium, high, xhigh (default), max" },
-  { name: "strict-selection", type: "boolean", description: "Require an explicit runtime model/effort in the live catalog; never lower effort or dispatch on unknown support" },
+  { name: "effort", type: "string", choices: EFFORTS, placeholder: "<level>", description: "Reasoning effort: low, medium, high, xhigh (default on cowork/code), max; on chat only gpt-6.3-astra and claude-fable take one (their thinking level)" },
+  { name: "strict-selection", type: "boolean", description: "Require an explicit model/effort the live catalog (cowork/code) or the web client's model selector (chat) offers; never lower effort or dispatch on unknown support" },
   { name: "fast", type: "boolean", description: "The Fast variant of the default runtime model: same model, faster, twice the credits" },
   { name: "timeout", type: "number", default: 30, placeholder: "<minutes>", description: "How long to wait for a runtime run" },
 ];
@@ -48,20 +49,64 @@ function chatModel(model: string | undefined): string {
   return (model?.trim() || CHAT_DEFAULT_MODEL).replace(/\(chat\).*$/i, "");
 }
 
-async function askChat(ctx: Context, prompt: string, files: ReturnType<typeof readInputs>, model: string, system?: string): Promise<number> {
+function strictFailure(message: string): CliError {
+  return new CliError("usage", message, {
+    code: "strict_selection_failed",
+    hints: ["Pass -m and an --effort that `m365-copilot-api models --live` lists for the model."],
+  });
+}
+
+/**
+ * A Chat model takes --effort only when its tone has thinking levels (the proxy's
+ * thinkingLevelsForModel: GPT-6.3 Astra, Fable). Under --strict-selection the web client's
+ * live model selector has to offer the model's tone at that level; a dry run doesn't ask it.
+ */
+async function checkChatEffort(ctx: Context, model: string, named: string | undefined, effort: Effort | undefined, strict: boolean): Promise<void> {
+  const { thinkingLevelsForModel, getToneForModel } = await loadCore();
+  const levels = thinkingLevelsForModel(model);
+  if (effort && !levels.includes(effort)) {
+    throw new CliError("usage", levels.length
+      ? `${model} takes --effort ${levels.join(", ")} on Chat, not ${effort}.`
+      : `${model} has no reasoning-effort control on Chat; --effort cannot be honored there.`, {
+      code: "effort_control_unavailable",
+      hints: ["On Chat, gpt-6.3-astra and claude-fable take --effort low … max; omit --effort for another Chat model, or use --backend cowork."],
+    });
+  }
+  if (!strict) return;
+  if (!named?.trim() || !effort) throw strictFailure("--strict-selection requires an explicit model and reasoning effort.");
+  if (ctx.dryRun) return;
+  let items;
+  try {
+    items = await ctx.chatSelector();
+  } catch (err) {
+    throw strictFailure(`The web client's model selector is unavailable: ${err instanceof Error ? err.message : err}`);
+  }
+  const tone = getToneForModel(model);
+  const item = items.find((i) => i.tone === tone);
+  if (!item) throw strictFailure(`The web client's model selector doesn't offer ${model} (${tone}) now.`);
+  if (!item.levels.includes(effort)) {
+    throw strictFailure(`The web client's model selector offers ${model} at ${item.levels.join(", ") || "no thinking level"}, not ${effort}.`);
+  }
+}
+
+async function askChat(ctx: Context, prompt: string, files: ReturnType<typeof readInputs>, model: string, system?: string, effort?: Effort): Promise<number> {
   const { io } = ctx;
   const content = files.length ? [{ type: "text" as const, text: prompt }, ...chatParts(files)] : prompt;
   const messages: ChatMessage[] = [...(system ? [{ role: "system" as const, content: system }] : []), { role: "user", content }];
   const target = ctx.chatTarget();
   if (ctx.dryRun) {
-    const body = chatBody({ model, messages });
+    const body = chatBody({ model, messages, reasoningEffort: effort });
     const shown = { ...body, messages: messages.map((m) => ({ ...m, content: typeof m.content === "string" ? m.content : m.content.map((p) => (p.type === "text" ? p : { type: p.type, bytes: "<base64>" })) })) };
     ctx.requests.push({ method: "POST", url: chatUrl(target), headers: { "content-type": "application/json" }, body: shown });
     dryRunReport(ctx);
     return 0;
   }
   const streaming = ctx.format === "text";
-  const result = await chatComplete({ model, messages, signal: ctx.signal, onText: streaming ? (t) => io.stdout(t) : undefined }, target);
+  const ask = () => chatComplete({ model, messages, reasoningEffort: effort, signal: ctx.signal, onText: streaming ? (t) => io.stdout(t) : undefined }, target);
+  // A model that reads more in one turn than a conversation keeps gets the prompt whole, in process.
+  const oneTurn = CHAT_ONE_TURN_CHARS[model];
+  const chars = prompt.length + (system?.length ?? 0);
+  const result = oneTurn !== undefined && !target.proxyUrl && chars <= oneTurn ? await withWholeTurns(ask) : await ask();
   if (!result.text.trim()) throw new CliError("api", `${model} answered with no text`, { hints: ["Try again, or another model with -m."] });
   if (streaming) {
     if (!result.text.endsWith("\n")) io.stdout("\n");
@@ -82,16 +127,11 @@ async function generateLike(ctx: Context, defaultBackend: Backend, requireInput:
   const model = args.flags.model as string | undefined;
   const system = (args.flags.system as string | undefined)?.trim();
   if (backend === "chat") {
-    if (args.given.has("effort")) {
-      throw new CliError("usage", "Copilot Chat exposes no reasoning-effort control; --effort cannot be honored on this backend.", {
-        code: "effort_control_unavailable",
-        hints: ["Omit --effort for provider-managed Chat, or use --backend cowork with a live supported model."],
-      });
-    }
-    if (args.flags["strict-selection"] === true) {
-      throw new CliError("usage", "--strict-selection requires the cowork/code runtime's live effort catalog, not Chat.", { code: "strict_selection_failed" });
-    }
-    return askChat(ctx, question, files, chatModel(model), system);
+    const id = chatModel(model);
+    const effort = args.given.has("effort") ? (args.flags.effort as Effort) : undefined;
+    const strict = args.flags["strict-selection"] === true;
+    if (effort || strict) await checkChatEffort(ctx, id, model, effort, strict);
+    return askChat(ctx, question, files, id, system, effort);
   }
 
   const report = await runOnRuntime(ctx, {
