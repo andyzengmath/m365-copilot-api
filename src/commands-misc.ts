@@ -27,14 +27,16 @@ export const modelsCommand: Command = {
     const chat = listModelEntries(["chat"]).map((m) => {
       const table = [...thinkingLevelsForModel(m.base)];
       const item = selector?.find((i) => i.tone === getToneForModel(m.base));
-      const efforts = selector ? (item?.levels ?? []).filter((l) => table.includes(l)) : table;
+      // Under --live only what the selector offers now counts: nothing when it couldn't be read.
+      const efforts = selector ? (item?.levels ?? []).filter((l) => table.includes(l)) : live ? [] : table;
+      const control = efforts.length ? "thinking_level" : !table.length ? "unexposed" : selector ? "not_offered" : "unverified";
       return {
         id: m.base,
         window: m.window ?? null,
         credits: m.credits,
         allowance: allowanceOf(m.base),
         efforts,
-        effort_control: efforts.length ? "thinking_level" : "unexposed",
+        effort_control: control,
         ...(efforts.length ? { default_effort: item?.defaultLevel ?? null } : {}),
         one_turn_chars: CHAT_ONE_TURN_CHARS[m.base] ?? null,
         ...(selector ? { offered: !!item } : {}),
@@ -78,7 +80,7 @@ export const modelsCommand: Command = {
     }
     io.stdout(selector
       ? `Chat, efforts as the web client's model selector offers them now:\n`
-      : `Chat (the web client's model selector was unavailable: ${selectorError}; efforts from the proxy's table):\n`);
+      : `Chat (the web client's model selector was unavailable: ${selectorError}; no Chat effort is verified):\n`);
     for (const m of chat.filter((c) => c.efforts.length || ("offered" in c && c.offered))) io.stdout(chatLine(m));
     io.stdout(`Cowork / Code, live (default ${best}, effort ${DEFAULT_EFFORT}):\n`);
     for (const r of rows) {
