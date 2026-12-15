@@ -153,7 +153,11 @@ describe("m365-copilot-api", () => {
     const live = await run(["models", "--live", "-o", "json"], { runtime: fakeRuntime(seen), chatSelector });
     expect(JSON.parse(live.stdout).chat.live).toBe(true);
     expect(row(live.stdout, "gpt-6.3-astra")).toMatchObject({ offered: true, efforts: ["low", "medium", "high", "xhigh", "max"], default_effort: "medium" });
-    expect(row(live.stdout, "claude-fable")).toMatchObject({ offered: false, efforts: [], effort_control: "unexposed" });
+    expect(row(live.stdout, "claude-fable")).toMatchObject({ offered: false, efforts: [], effort_control: "not_offered" });
+    const unread = await run(["models", "--live", "-o", "json"], { runtime: fakeRuntime(seen), chatSelector: async () => { throw new Error("HTTP 401"); } });
+    expect(JSON.parse(unread.stdout).chat).toMatchObject({ live: false, selector_error: "HTTP 401" });
+    expect(row(unread.stdout, "gpt-6.3-astra")).toMatchObject({ efforts: [], effort_control: "unverified" });
+    expect(row(unread.stdout, "gpt-6.2-astra")).toMatchObject({ efforts: [], effort_control: "unexposed" });
   });
 
   it("strict selection rejects unsupported or unknown settings before opening a task", async () => {

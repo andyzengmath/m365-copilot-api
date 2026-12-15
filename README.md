@@ -178,7 +178,8 @@ goes to M365 as the web client's thinking level for them (the web client's defau
 `max` GPT-6.3 Astra reasoned 87–101 s on a counting problem and solved it every time; at its default it
 took about a minute and didn't ([hypotheses §73](https://github.com/cramt/m365-copilot-proxy/pull/217)).
 `models` lists their `efforts` with `effort_control: "thinking_level"`, and under `--live` the levels the
-web client's model selector offers now. Every other Chat model reports `efforts: []` and
+web client's model selector offers now (none, with `effort_control: "not_offered"` or `"unverified"`, when
+it doesn't offer the model or can't be read). Every other Chat model reports `efforts: []` and
 `effort_control: "unexposed"`: its internal effort is unknown, and `--effort` on it is rejected, not
 silently ignored. GPT-6.3 Astra reads about 1M tokens in one turn but a conversation keeps only about
 270k, so `generate` sends it a prompt of up to 2.6M characters (`one_turn_chars`) in one turn rather than
