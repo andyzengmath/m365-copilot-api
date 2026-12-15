@@ -8,7 +8,7 @@ It runs on your own work account, through two M365 surfaces:
 
 | Backend | What runs | Cost | Good for |
 |---|---|---|---|
-| `chat` | Copilot Chat models (`claude-fable` by default; `claude-opus-5.5`, `gpt-6.2-astra`, `gpt-6.2-sol`, `claude-sonnet-5.5`, …) | Copilot credits for the default; some models draw a daily allowance instead ([below](#what-it-costs)); M365 throttles conversations started | quick questions, second opinions, reviews of a pasted diff, images |
+| `chat` | Copilot Chat models (`claude-fable` by default; `claude-opus-5.5`, `gpt-6.3-astra`, `gpt-6.2-astra`, `gpt-6.2-sol`, `claude-sonnet-5.5`, …) | Copilot credits for the default; some models draw a daily allowance instead ([below](#what-it-costs)); M365 throttles conversations started | quick questions, second opinions, reviews of a pasted diff, images |
 | `cowork` | Copilot's agent runtime: the best model it lists (Opus 5.5 now; Fable when listed) at effort xhigh, with Bash, web search and the Word/Excel/PowerPoint/PDF skills, in a cloud workspace | Copilot credits | research, documents, files, very long inputs (~1.6M characters on Claude) |
 | `code` | the same runtime, set up for coding | Copilot credits | coding tasks done in the runtime's workspace |
 
@@ -155,7 +155,8 @@ finding. `--rm` deletes the task once the review is in, and `--background` queue
 Each backend defaults to the best model it has, credits or not:
 
 - **Runtime model:** the best the live catalog (`GET /v1/models`) lists, in this order: Fable, Opus 5.5,
-  GPT-6.2 Astra, Sonnet 5.5, GPT-6.2 Sol (Opus 5.5 now: no Fable is listed). `--fast` takes the same
+  GPT-6.3 Astra, GPT-6.2 Astra, Sonnet 5.5, GPT-6.2 Sol (Opus 5.5 now: no Fable or GPT-6.3 Astra is
+  listed). `--fast` takes the same
   model's Fast variant (twice the credits). Effort `xhigh`, two steps above the runtime's own default
   (`medium`) (`--effort low|medium|high|xhigh|max`; lowered to what the model takes).
 - **Chat model:** `claude-fable` (Claude Fable, "Uses credits" in the web client), which needs a premium
@@ -172,20 +173,30 @@ Each backend defaults to the best model it has, credits or not:
   Hidden files and folders (`.github/…`) are refused, and a file that's already there is kept unless
   `--force`.
 
-Chat, including Fable, exposes no selectable reasoning effort. `models` reports `efforts: []` and
-`effort_control: "unexposed"` for Chat; internal effort is unknown. Explicit Chat `--effort` is rejected,
-not silently ignored.
+On Chat, `gpt-6.3-astra` and `claude-fable` take a reasoning effort: `--effort low|medium|high|xhigh|max`
+goes to M365 as the web client's thinking level for them (the web client's defaults: medium and high). At
+`max` GPT-6.3 Astra reasoned 87–101 s on a counting problem and solved it every time; at its default it
+took about a minute and didn't ([hypotheses §73](https://github.com/cramt/m365-copilot-proxy/pull/217)).
+`models` lists their `efforts` with `effort_control: "thinking_level"`, and under `--live` the levels the
+web client's model selector offers now. Every other Chat model reports `efforts: []` and
+`effort_control: "unexposed"`: its internal effort is unknown, and `--effort` on it is rejected, not
+silently ignored. GPT-6.3 Astra reads about 1M tokens in one turn but a conversation keeps only about
+270k, so `generate` sends it a prompt of up to 2.6M characters (`one_turn_chars`) in one turn rather than
+as the proxy's 400 kB parts, over which it loses the earliest part.
 
-For exact runtime model/effort requests, use an advertised runtime ID and `--strict-selection`:
+For exact model/effort requests, use `--strict-selection`: on the runtime with an advertised runtime ID,
+on Chat with a model the web client's selector offers at that level:
 
 ```sh
 m365-copilot-api agent run "One bounded task" -m gpt-6.2-astra --effort max --strict-selection --background -o json
 m365-copilot-api agent status "$ID" --message-id "$MESSAGE_ID" --wait -o json
+m365-copilot-api generate --stdin -m gpt-6.3-astra --effort max --strict-selection -o json < packet.md
 ```
 
-Strict selection requires explicit model/effort and a live catalog, and fails before task
-opening, uploads, or message submission when support is unavailable. It does not translate Chat
-aliases or lower effort. Normal non-strict runtime commands retain their existing selection rules.
+Strict selection requires explicit model/effort and a live catalog (the runtime's, or on Chat the web
+client's model selector), and fails before task opening, uploads, or message submission when support is
+unavailable. It does not translate Chat aliases or lower effort. Normal non-strict runtime commands retain
+their existing selection rules.
 Dry runs cannot establish live support. Preserve both returned task ID and `message_id`; reading
 the latest run after a follow-up does not recover the originally requested message.
 
@@ -195,8 +206,8 @@ prompt words. Without this opt-in, stdin retains its normal surrounding-whitespa
 
 ## What it costs
 
-The default Chat model, `claude-fable`, spends Copilot credits, as `gpt-6.2-astra` and `gpt-6-astra`
-do; `gpt-5.5-think-deeper` and the other unmarked models cost nothing. Some Chat models are metered
+The default Chat model, `claude-fable`, spends Copilot credits, as `gpt-6.3-astra`, `gpt-6.2-astra` and
+`gpt-6-astra` do; `gpt-5.5-think-deeper` and the other unmarked models cost nothing. Some Chat models are metered
 another way: each turn of `claude-opus-5.5` (40 a day, 75 a week), `claude-sonnet-5.5` (80 / 150) or, on
 a premium account, `gpt-6.2-sol` (40 / 75) uses up a priority-access allowance; `m365-copilot-api models`
 marks them ([hypotheses §24 F55, §26, §45, §66 F186](https://github.com/cramt/m365-copilot-proxy/blob/main/docs/hypotheses.md)). Every Cowork/Code turn is

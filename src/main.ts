@@ -1,5 +1,6 @@
 import { parseArgs } from "./args.js";
 import type { ChatTarget } from "./chat.js";
+import { readSelector, SELECTOR_SCOPES, type SelectorItem } from "./chat-selector.js";
 import { agentDeleteCommand, agentDownloadCommand, agentFilesCommand, agentListCommand, agentRunCommand, agentStatusCommand } from "./commands-agent.js";
 import { analyzeCommand, generateCommand, imageCommand } from "./commands-chat.js";
 import { installSkillCommand, modelsCommand, versionCommand, whoamiCommand } from "./commands-misc.js";
@@ -7,6 +8,7 @@ import { reviewCommand } from "./commands-review.js";
 import { CliError, asCliError, usageError } from "./errors.js";
 import { TaskFiles } from "./files.js";
 import { jsonLine, processIo, renderError, type Io, type OutputFormat } from "./io.js";
+import { loadCore } from "./lazy.js";
 import { GLOBAL_FLAGS, VERSION, commandHelp, rootHelp, usageTree, type Command, type Context } from "./registry.js";
 import { RuntimeClient, type RecordedRequest } from "./runtime.js";
 import { distance } from "./args.js";
@@ -33,6 +35,8 @@ export interface MainOptions {
   runtime?: (dryRun: RecordedRequest[] | undefined) => RuntimeClient;
   files?: () => TaskFiles;
   chatTarget?: ChatTarget;
+  /** For tests: the web client's model selector. */
+  chatSelector?: () => Promise<SelectorItem[]>;
   signal?: AbortSignal;
 }
 
@@ -100,6 +104,7 @@ export async function main(argv: readonly string[], io: Io = processIo(), option
     const requests: RecordedRequest[] = [];
     let runtime: RuntimeClient | null = null;
     let files: TaskFiles | null = null;
+    let selector: Promise<SelectorItem[]> | null = null;
     const ac = new AbortController();
     const onSignal = () => ac.abort();
     options.signal?.addEventListener("abort", onSignal, { once: true });
@@ -116,6 +121,15 @@ export async function main(argv: readonly string[], io: Io = processIo(), option
         const proxyUrl = (args.flags.proxy as string | undefined) ?? io.env.M365_COPILOT_API_PROXY;
         return { proxyUrl: proxyUrl?.trim() || undefined, apiKey: io.env.M365_PROXY_KEY || io.env.M365_COPILOT_API_PROXY_KEY || undefined };
       },
+      chatSelector: () =>
+        (selector ??= options.chatSelector
+          ? options.chatSelector()
+          : loadCore().then((core) =>
+              readSelector(async () => {
+                const token = await core.getTokenForScope(SELECTOR_SCOPES);
+                if (!token) throw new Error("no sign-in token for the web client's scope");
+                return token;
+              }, fetch, ac.signal))),
       signal: ac.signal,
     };
     try {

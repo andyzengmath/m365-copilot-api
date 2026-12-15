@@ -67,6 +67,21 @@ export function chatUrl(target: ChatTarget): string {
   return target.proxyUrl ? `${target.proxyUrl.replace(/\/+$/, "")}/chat/completions` : "in-process://m365-proxy/v1/chat/completions";
 }
 
+/**
+ * Run `fn` with the in-process proxy sending every turn whole (M365_TURN_CHUNK_BYTES=0) rather
+ * than as parts of 400 kB, unless the user set the variable. For a request with no follow-up to a
+ * model that reads more in one turn than a conversation keeps (models.ts CHAT_ONE_TURN_CHARS).
+ */
+export async function withWholeTurns<T>(fn: () => Promise<T>): Promise<T> {
+  if (process.env.M365_TURN_CHUNK_BYTES !== undefined) return fn();
+  process.env.M365_TURN_CHUNK_BYTES = "0";
+  try {
+    return await fn();
+  } finally {
+    delete process.env.M365_TURN_CHUNK_BYTES;
+  }
+}
+
 export async function chatComplete(req: ChatRequest, target: ChatTarget = {}): Promise<ChatResult> {
   const body = JSON.stringify(chatBody(req));
   const headers: Record<string, string> = { "content-type": "application/json", accept: "text/event-stream", "user-agent": "m365-copilot-api" };

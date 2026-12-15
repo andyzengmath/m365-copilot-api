@@ -19,22 +19,22 @@ description: Use Microsoft 365 Copilot from the shell with m365-copilot-api. Use
 
 | Backend | What it is | Cost | Use for |
 |---|---|---|---|
-| \`chat\` (default for \`generate\`) | Copilot Chat models: \`claude-fable\` (default), \`claude-opus-5.5\`, \`gpt-6.2-astra\`, \`gpt-6.2-sol\`, \`claude-sonnet-5.5\`… | Copilot credits for \`claude-fable\` and \`gpt-6.2-astra\`; each \`claude-opus-5.5\`, \`claude-sonnet-5.5\` or \`gpt-6.2-sol\` turn uses up one of the user's few a day (Opus: 40). M365 throttles conversations started per hour | Quick questions, second opinions, reviews of a pasted diff |
+| \`chat\` (default for \`generate\`) | Copilot Chat models: \`claude-fable\` (default), \`claude-opus-5.5\`, \`gpt-6.3-astra\`, \`gpt-6.2-astra\`, \`gpt-6.2-sol\`, \`claude-sonnet-5.5\`… | Copilot credits for \`claude-fable\`, \`gpt-6.3-astra\` and \`gpt-6.2-astra\`; each \`claude-opus-5.5\`, \`claude-sonnet-5.5\` or \`gpt-6.2-sol\` turn uses up one of the user's few a day (Opus: 40). M365 throttles conversations started per hour | Quick questions, second opinions, reviews of a pasted diff |
 | \`cowork\` (default for \`agent run\`, \`analyze\`) | Copilot's agent runtime: the best model it lists (Opus 5.5 now; Fable when listed) at effort xhigh, with Bash, web search, Office document skills, in a cloud workspace | Copilot credits from the user's monthly budget | Multi-step research, documents, long inputs, file attachments |
 | \`code\` (default for \`review\`) | The same runtime set up for coding | Copilot credits | Code reviews of a change; coding tasks done in the runtime's own workspace |
 
 Each \`m365-copilot-api\` call on Chat starts a new M365 conversation, and M365 throttles conversations started, so run calls one at a time and don't loop them. The runtime's agent works in its own cloud workspace: it can't see or change files on this machine; attach what it needs with \`-i\`.
 
-Chat, including Fable, exposes no selectable reasoning effort. Its \`models\` rows say \`effort_control: "unexposed"\` and \`efforts: []\`; the provider's internal effort is unknown, not \`max\`. Explicit \`--effort\` on Chat is rejected rather than ignored.
+On Chat, only \`gpt-6.3-astra\` and \`claude-fable\` take a reasoning effort: \`--effort low|medium|high|xhigh|max\` goes to M365 as the web client's thinking level for them (the web client's defaults: medium and high). Their \`models\` rows say \`effort_control: "thinking_level"\` and list \`efforts\`; under \`--live\` those are the levels the web client's model selector offers now. Every other Chat model says \`effort_control: "unexposed"\` and \`efforts: []\`: its internal effort is unknown, not \`max\`, and \`--effort\` on it is rejected rather than ignored. \`gpt-6.3-astra\` reads about 1M tokens in one turn (\`one_turn_chars\`), and \`generate\` sends a prompt up to that in one turn; a conversation keeps only about 270k tokens.
 
-For exact runtime selection, pass the exact advertised runtime ID with \`-m\`, \`--effort\` and \`--strict-selection\`. This does not translate Chat aliases; it requires live advertised support and fails before opening/uploading/sending a task if the catalog or effort is missing. Normal commands can still translate aliases and lower unsupported effort. A dry run never verifies live capability.
+For exact selection, pass the exact model with \`-m\`, \`--effort\` and \`--strict-selection\`. On the runtime this does not translate Chat aliases; it requires live advertised support and fails before opening/uploading/sending a task if the catalog or effort is missing. On Chat it requires the web client's live model selector to offer the model at that level. Normal commands can still translate aliases and lower unsupported runtime effort. A dry run never verifies live capability.
 
 For checksummed UTF-8 packets, use \`--stdin --verbatim-stdin\` with \`generate\` or \`agent run\`. It preserves leading/trailing whitespace and line endings, and requires stdin without a positional prompt. Normal stdin behavior still trims surrounding whitespace.
 
 ## Commands
 
 \`\`\`text
-m365-copilot-api generate [prompt] [-m model] [--backend chat|cowork|code] [-i file]... [--system text] [--stdin]
+m365-copilot-api generate [prompt] [-m model] [--backend chat|cowork|code] [-i file]... [--system text] [--stdin] [--effort level] [--strict-selection]
 m365-copilot-api analyze [question] -i file [-i file]...          # files to the runtime's workspace; PDF, DOCX, XLSX, PPTX, images, text
 m365-copilot-api review [git diff args] [--stdin] [--focus text] [--session id]   # a code review on Code, following the code-review skill; prints it
 m365-copilot-api image [prompt] [--orientation landscape|portrait|square] [--out path]   # writes the picture, prints its path
@@ -44,7 +44,7 @@ m365-copilot-api agent files <id>                                # the task's fi
 m365-copilot-api agent download <id> [file]... [--out dir] [--force]   # downloads output/ (e.g. the .docx/.xlsx/.pptx it made), prints paths
 m365-copilot-api agent list [--limit n]                          # the user's Cowork/Code tasks, newest first
 m365-copilot-api agent delete <id> [--files]                     # deletes the task (ends a run still going); --files: its OneDrive folder too
-m365-copilot-api models [--live]                                 # Chat models, and the runtime's live catalog
+m365-copilot-api models [--live]                                 # Chat models and their efforts, and the runtime's live catalog
 m365-copilot-api whoami                                          # the signed-in account and the credit budget
 \`\`\`
 

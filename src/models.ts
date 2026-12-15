@@ -11,7 +11,9 @@ import { z } from "zod/v4";
 // §45). The Chat models that cost nothing are weaker, and some others are metered
 // another way: each turn of Opus 5.5 (40 a day, 75 a week), Sonnet 5.5 (80 / 150)
 // or, on a premium account, GPT-6.2 Sol (40 / 75) draws a priority-access
-// allowance (the proxy's docs/hypotheses.md §24 F55, §26, §66 F186).
+// allowance (the proxy's docs/hypotheses.md §24 F55, §26, §66 F186). On Chat only
+// GPT-6.3 Astra and Fable take a reasoning effort: the web client's thinking level
+// (the proxy's TONE_THINKING_LEVELS, §73).
 
 export const CHAT_DEFAULT_MODEL = "claude-fable";
 
@@ -26,10 +28,20 @@ export const CHAT_ALSO_METERED: Readonly<Record<string, "gpt-6.2-sol">> = { "gpt
 export const RUNTIME_PREFERENCE: readonly RegExp[] = [
   /fable/i,
   /^opus-5\.5$/,
+  /^gpt-6\.3-astra$/,
   /^gpt-6\.2-astra$/,
   /^sonnet-5\.5$/,
   /^gpt-6\.2-sol(-substrate)?$/,
 ];
+
+/**
+ * Chat models that read far more in one turn than a conversation keeps, with the longest prompt
+ * (characters) one turn has been seen to read. The proxy sends a long prompt as parts of 400 kB,
+ * and over parts GPT-6.3 Astra works from a summary past about 270k tokens; one turn read 2.6M
+ * characters (1,009,188 o200k tokens; the proxy's docs/hypotheses.md §73 F213). So a prompt up to
+ * that goes in one turn: a command sends one request and asks nothing after it.
+ */
+export const CHAT_ONE_TURN_CHARS: Readonly<Record<string, number>> = { "gpt-6.3-astra": 2_600_000 };
 
 export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 export type Effort = (typeof EFFORTS)[number];

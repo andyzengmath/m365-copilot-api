@@ -1,5 +1,6 @@
 import type { FlagSpec, ParsedArgs } from "./args.js";
 import type { ChatTarget } from "./chat.js";
+import type { SelectorItem } from "./chat-selector.js";
 import type { TaskFiles } from "./files.js";
 import type { Io, OutputFormat } from "./io.js";
 import type { RecordedRequest, RuntimeClient } from "./runtime.js";
@@ -17,6 +18,8 @@ export interface Context {
   /** A task's files in the user's OneDrive (Microsoft Graph). */
   files(): TaskFiles;
   chatTarget(): ChatTarget;
+  /** The web client's model selector now: the Chat tones offered and their thinking levels. */
+  chatSelector(): Promise<SelectorItem[]>;
   signal: AbortSignal;
 }
 
