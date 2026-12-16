@@ -22,7 +22,7 @@ pnpm install
 pnpm build       # the proxy's core and proxy-lib, then the CLI (tests import their dist/)
 pnpm typecheck
 pnpm test        # unit tests: no sign-in, no network
-node scripts/install.mjs   # the plain copy the Windows shims run (README): pnpm's junctions don't
+node scripts/install.mjs   # the plain copy the Windows shims run (docs/install.md): pnpm's junctions don't
                            # resolve under RedirectionGuard, as in the Copilot app's Code tab
 ```
 

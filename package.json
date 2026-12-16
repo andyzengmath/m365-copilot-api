@@ -4,6 +4,20 @@
   "license": "MIT",
   "type": "module",
   "description": "Microsoft 365 Copilot (Chat, Cowork, Code) for the coding agent you already use, as a shell CLI and an agent skill",
+  "keywords": [
+    "microsoft-365",
+    "copilot",
+    "m365-copilot",
+    "cli",
+    "ai-agents",
+    "agent-skills",
+    "claude-code",
+    "codex",
+    "github-copilot",
+    "llm",
+    "code-review"
+  ],
+  "homepage": "https://github.com/andyzengmath/m365-copilot-api#readme",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/andyzengmath/m365-copilot-api.git"

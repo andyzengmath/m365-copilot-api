@@ -8,7 +8,7 @@
 //   pnpm install && pnpm build
 //   node scripts/install.mjs [--dir <path>]     # default: ~/.local/share/m365-copilot-api/app
 //
-// Then point the shims (README) at <dir>/dist/cli.mjs. Run it again after each build.
+// Then point the shims (docs/install.md) at <dir>/dist/cli.mjs. Run it again after each build.
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
