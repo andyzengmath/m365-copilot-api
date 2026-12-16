@@ -58,7 +58,7 @@ export const modelsCommand: Command = {
       }
       io.stdout(`Chat (default ${CHAT_DEFAULT_MODEL}; "allowance": each turn draws a small daily and weekly allowance, "credits": Copilot credits, "effort": its thinking levels):\n`);
       for (const m of chat) io.stdout(chatLine(m));
-      io.stdout(`Cowork / Code (credits; default the best listed, Fable, else ${pickRuntimeModel(null)}, at effort ${DEFAULT_EFFORT}). Run --live for what's listed now:\n`);
+      io.stdout(`Cowork / Code (credits; default the best listed, GPT-6.3 Astra or Fable, else ${pickRuntimeModel(null)}, at effort ${DEFAULT_EFFORT}). Run --live for what's listed now:\n`);
       for (const m of runtime) io.stdout(`  ${m.id.padEnd(24)} ${m.window ? `${formatWindow(m.window)} tokens` : ""}\n`);
       return 0;
     }

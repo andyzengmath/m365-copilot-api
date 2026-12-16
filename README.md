@@ -8,8 +8,8 @@ It runs on your own work account, through two M365 surfaces:
 
 | Backend | What runs | Cost | Good for |
 |---|---|---|---|
-| `chat` | Copilot Chat models (`claude-fable` by default; `claude-opus-5.5`, `gpt-6.3-astra`, `gpt-6.2-astra`, `gpt-6.2-sol`, `claude-sonnet-5.5`, …) | Copilot credits for the default; some models draw a daily allowance instead ([below](#what-it-costs)); M365 throttles conversations started | quick questions, second opinions, reviews of a pasted diff, images |
-| `cowork` | Copilot's agent runtime: the best model it lists (Opus 5.5 now; Fable when listed) at effort xhigh, with Bash, web search and the Word/Excel/PowerPoint/PDF skills, in a cloud workspace | Copilot credits | research, documents, files, very long inputs (~1.6M characters on Claude) |
+| `chat` | Copilot Chat models (`gpt-6.3-astra` by default, at effort xhigh; `claude-fable`, `claude-opus-5.5`, `gpt-6.2-astra`, `gpt-6.2-sol`, `claude-sonnet-5.5`, …) | Copilot credits for the default; some models draw a daily allowance instead ([below](#what-it-costs)); M365 throttles conversations started | quick questions, second opinions, reviews of a pasted diff, images |
+| `cowork` | Copilot's agent runtime: the best model it lists (Opus 5.5 now; GPT-6.3 Astra or Fable when listed) at effort xhigh, with Bash, web search and the Word/Excel/PowerPoint/PDF skills, in a cloud workspace | Copilot credits | research, documents, files, very long inputs (~1.6M characters on Claude) |
 | `code` | the same runtime, set up for coding | Copilot credits | coding tasks done in the runtime's workspace |
 
 No proxy has to be running: Chat turns go through the proxy's own handler in process (or through a
@@ -154,12 +154,13 @@ finding. `--rm` deletes the task once the review is in, and `--background` queue
 
 Each backend defaults to the best model it has, credits or not:
 
-- **Runtime model:** the best the live catalog (`GET /v1/models`) lists, in this order: Fable, Opus 5.5,
-  GPT-6.3 Astra, GPT-6.2 Astra, Sonnet 5.5, GPT-6.2 Sol (Opus 5.5 now: no Fable or GPT-6.3 Astra is
+- **Runtime model:** the best the live catalog (`GET /v1/models`) lists, in this order: GPT-6.3 Astra,
+  Fable, Opus 5.5, GPT-6.2 Astra, Sonnet 5.5, GPT-6.2 Sol (Opus 5.5 now: no GPT-6.3 Astra or Fable is
   listed). `--fast` takes the same
   model's Fast variant (twice the credits). Effort `xhigh`, two steps above the runtime's own default
   (`medium`) (`--effort low|medium|high|xhigh|max`; lowered to what the model takes).
-- **Chat model:** `claude-fable` (Claude Fable, "Uses credits" in the web client), which needs a premium
+- **Chat model:** `gpt-6.3-astra` (GPT-6.3 Astra, "uses credits" in the web client) at effort `xhigh`, its
+  thinking level, two steps above the web client's default (`medium`), as on the runtime. It needs a premium
   Copilot licence, as every Claude and GPT-6.x Chat model does; on another account, pass
   `-m gpt-5.5-think-deeper`. Chat turns are sent with Work IQ off (`M365_WORK_IQ=0`), so M365 doesn't
   search your OneDrive/SharePoint on its own.
@@ -174,7 +175,8 @@ Each backend defaults to the best model it has, credits or not:
   `--force`.
 
 On Chat, `gpt-6.3-astra` and `claude-fable` take a reasoning effort: `--effort low|medium|high|xhigh|max`
-goes to M365 as the web client's thinking level for them (the web client's defaults: medium and high). At
+goes to M365 as the web client's thinking level for them (the web client's defaults: medium and high;
+without `--effort` the CLI sends `xhigh`). At
 `max` GPT-6.3 Astra reasoned 87–101 s on a counting problem and solved it every time; at its default it
 took about a minute and didn't ([hypotheses §73](https://github.com/cramt/m365-copilot-proxy/pull/217)).
 `models` lists their `efforts` with `effort_control: "thinking_level"`, and under `--live` the levels the
@@ -207,7 +209,7 @@ prompt words. Without this opt-in, stdin retains its normal surrounding-whitespa
 
 ## What it costs
 
-The default Chat model, `claude-fable`, spends Copilot credits, as `gpt-6.3-astra`, `gpt-6.2-astra` and
+The default Chat model, `gpt-6.3-astra`, spends Copilot credits, as `claude-fable`, `gpt-6.2-astra` and
 `gpt-6-astra` do; `gpt-5.5-think-deeper` and the other unmarked models cost nothing. Some Chat models are metered
 another way: each turn of `claude-opus-5.5` (40 a day, 75 a week), `claude-sonnet-5.5` (80 / 150) or, on
 a premium account, `gpt-6.2-sol` (40 / 75) uses up a priority-access allowance; `m365-copilot-api models`

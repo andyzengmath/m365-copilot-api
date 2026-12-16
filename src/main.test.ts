@@ -115,7 +115,7 @@ describe("m365-copilot-api", () => {
     expect(r.stdout).toBe("");
   });
 
-  it("sends --effort on Chat as the thinking level of gpt-6.3-astra and claude-fable, gpt-6.3-astra's prompt in one turn", async () => {
+  it("sends --effort on Chat as the thinking level of gpt-6.3-astra and claude-fable, xhigh without one, gpt-6.3-astra's prompt in one turn", async () => {
     const seen: { body: any; chunk: string | undefined }[] = [];
     const chatTarget = { app: { fetch: async (req: Request) => {
       seen.push({ body: JSON.parse(await req.text()), chunk: process.env.M365_TURN_CHUNK_BYTES });
@@ -123,7 +123,15 @@ describe("m365-copilot-api", () => {
     } } };
     expect(await run(["generate", "hi", "-m", "gpt-6.3-astra", "--effort", "max"], { chatTarget })).toMatchObject({ code: 0, stdout: "ok\n" });
     expect(await run(["generate", "hi", "-m", "claude-fable", "--effort", "high"], { chatTarget })).toMatchObject({ code: 0 });
-    expect(seen.map((s) => [s.body.model, s.body.reasoning_effort, s.chunk])).toEqual([["gpt-6.3-astra", "max", "0"], ["claude-fable", "high", undefined]]);
+    // Without -m and --effort: GPT-6.3 Astra at xhigh; a model without thinking levels gets no effort.
+    expect(await run(["generate", "hi"], { chatTarget })).toMatchObject({ code: 0 });
+    expect(await run(["generate", "hi", "-m", "claude-opus-5.5"], { chatTarget })).toMatchObject({ code: 0 });
+    expect(seen.map((s) => [s.body.model, s.body.reasoning_effort, s.chunk])).toEqual([
+      ["gpt-6.3-astra", "max", "0"],
+      ["claude-fable", "high", undefined],
+      ["gpt-6.3-astra", "xhigh", "0"],
+      ["claude-opus-5.5", undefined, undefined],
+    ]);
     expect(process.env.M365_TURN_CHUNK_BYTES).toBeUndefined();
   });
 

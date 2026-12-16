@@ -5,17 +5,19 @@ import { z } from "zod/v4";
 //
 // Cowork and Code charge Copilot credits against a monthly budget (1,000,000 on
 // the account this was built on). Their default is the best model the runtime's
-// live catalog lists, Fable when it's there, else Opus 5.5, at effort xhigh: two
-// steps above the runtime's own default (medium). Chat defaults to Claude Fable,
-// whose turns spend Copilot credits ("Uses credits" in the web client; hypotheses
-// §45). The Chat models that cost nothing are weaker, and some others are metered
-// another way: each turn of Opus 5.5 (40 a day, 75 a week), Sonnet 5.5 (80 / 150)
-// or, on a premium account, GPT-6.2 Sol (40 / 75) draws a priority-access
-// allowance (the proxy's docs/hypotheses.md §24 F55, §26, §66 F186). On Chat only
+// live catalog lists, GPT-6.3 Astra when it's there, then Fable, else Opus 5.5, at
+// effort xhigh: two steps above the runtime's own default (medium). Chat defaults
+// to GPT-6.3 Astra at the same effort (its thinking level; the web client's
+// default is medium, which got a hard problem wrong that max solved: the proxy's
+// docs/hypotheses.md §73 F211). Its turns spend Copilot credits ("uses credits" in
+// the web client), as Fable's do. The Chat models that cost nothing are weaker,
+// and some others are metered another way: each turn of Opus 5.5 (40 a day, 75 a
+// week), Sonnet 5.5 (80 / 150) or, on a premium account, GPT-6.2 Sol (40 / 75)
+// draws a priority-access allowance (§24 F55, §26, §66 F186). On Chat only
 // GPT-6.3 Astra and Fable take a reasoning effort: the web client's thinking level
 // (the proxy's TONE_THINKING_LEVELS, §73).
 
-export const CHAT_DEFAULT_MODEL = "claude-fable";
+export const CHAT_DEFAULT_MODEL = "gpt-6.3-astra";
 
 /**
  * Chat models whose turns draw a daily and weekly allowance beyond those the proxy meters
@@ -26,9 +28,9 @@ export const CHAT_ALSO_METERED: Readonly<Record<string, "gpt-6.2-sol">> = { "gpt
 
 /** Best first. A Fast variant is the same model served faster at twice the credits: `--fast` picks it. */
 export const RUNTIME_PREFERENCE: readonly RegExp[] = [
+  /^gpt-6\.3-astra$/,
   /fable/i,
   /^opus-5\.5$/,
-  /^gpt-6\.3-astra$/,
   /^gpt-6\.2-astra$/,
   /^sonnet-5\.5$/,
   /^gpt-6\.2-sol(-substrate)?$/,

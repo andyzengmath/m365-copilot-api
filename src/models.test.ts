@@ -7,11 +7,11 @@ const model = (id: string, efforts = ["low", "medium", "high", "xhigh", "max"]):
 const DEC_3 = ["gpt-6.2-sol-substrate", "gpt-6.2-sol-fast", "gpt-6.2-astra", "opus-5.5", "opus-5.5-fast", "sonnet-5.5"].map((id) => model(id));
 
 describe("pickRuntimeModel", () => {
-  it("defaults to the best model the catalog lists: Opus 5.5 now, Fable once it's listed", () => {
+  it("defaults to the best model the catalog lists: Opus 5.5 now, Fable once it's listed, GPT-6.3 Astra before either", () => {
     expect(pickRuntimeModel(DEC_3)).toBe("opus-5.5");
     expect(pickRuntimeModel([...DEC_3, model("fable-5.2")])).toBe("fable-5.2");
+    expect(pickRuntimeModel([...DEC_3, model("fable-5.2"), model("gpt-6.3-astra")])).toBe("gpt-6.3-astra");
     expect(pickRuntimeModel(DEC_3.filter((m) => !m.id.startsWith("opus")))).toBe("gpt-6.2-astra");
-    expect(pickRuntimeModel([...DEC_3.filter((m) => !m.id.startsWith("opus")), model("gpt-6.3-astra")])).toBe("gpt-6.3-astra");
   });
 
   it("picks the Fast variant under --fast only when the catalog has one", () => {
