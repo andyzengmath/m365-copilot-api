@@ -176,7 +176,7 @@ Each backend defaults to the best model it has, credits or not:
 
 On Chat, `gpt-6.3-astra` and `claude-fable` take a reasoning effort: `--effort low|medium|high|xhigh|max`
 goes to M365 as the web client's thinking level for them (the web client's defaults: medium and high;
-without `--effort` the CLI sends `xhigh`). At
+without `--effort` the CLI sends `xhigh` for `gpt-6.3-astra`, the default, and nothing for `claude-fable`). At
 `max` GPT-6.3 Astra reasoned 87–101 s on a counting problem and solved it every time; at its default it
 took about a minute and didn't ([hypotheses §73](https://github.com/cramt/m365-copilot-proxy/pull/217)).
 `models` lists their `efforts` with `effort_control: "thinking_level"`, and under `--live` the levels the
