@@ -10,7 +10,7 @@
   <img alt="Agent skill for Claude Code, Codex, GitHub Copilot, Cursor and pi" src="https://img.shields.io/badge/agent%20skill-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20Copilot%20%C2%B7%20Cursor%20%C2%B7%20pi-7c3aed">
 </p>
 
-<h3 align="center">If your company has Microsoft 365 Copilot, you already have GPT-6.3 Astra, Claude Opus 5.5<br>and Copilot's own agents. This puts them in your terminal, and in your coding agent.</h3>
+<h3 align="center">If your company has Microsoft 365 Copilot, you already have GPT-6.3 Astra, Claude Opus 5.5 and Copilot's own agents. This puts them in your terminal, and in your coding agent.</h3>
 
 <p align="center">
   <a href="#quickstart">Quickstart</a> ·
@@ -138,15 +138,22 @@ agents. Details: [docs/usage.md](docs/usage.md).
 
 ## Models
 
-| Model | Runs on | Reasoning effort | What a turn spends |
-|---|---|---|---|
-| `gpt-6.3-astra` · **default** | Chat | low → max (xhigh by default) | Copilot credits |
-| `claude-fable` | Chat | low → max | Copilot credits |
-| `claude-opus-5.5` | Chat · Cowork · Code | low → max on Cowork/Code | Chat: 1 of 40 a day · Cowork/Code: credits |
-| `claude-sonnet-5.5` | Chat · Cowork · Code | low → max on Cowork/Code | Chat: 1 of 80 a day · Cowork/Code: credits |
-| `gpt-6.2-astra` | Chat · Cowork · Code | low → max on Cowork/Code | Copilot credits |
-| `gpt-6.2-sol` | Chat · Cowork · Code | low → xhigh on Cowork/Code | Chat: 1 of 40 a day · Cowork/Code: credits |
-| `gpt-5.5-think-deeper` | Chat | | nothing extra |
+**Chat** (`generate`, `image`):
+
+| Model | Reasoning effort | What a turn spends |
+|---|---|---|
+| `gpt-6.3-astra` · **default** | low → max (xhigh by default) | Copilot credits |
+| `claude-fable` | low → max | Copilot credits |
+| `claude-opus-5.5` | — | 1 of 40 a day |
+| `claude-sonnet-5.5` | — | 1 of 80 a day |
+| `gpt-6.2-astra` | — | Copilot credits |
+| `gpt-6.2-sol` | — | 1 of 40 a day |
+| `gpt-5.5-think-deeper` | — | nothing extra |
+
+**Cowork and Code** (`agent run`, `analyze`, `review`) run what Copilot's agent runtime lists: today Opus 5.5
+(the default), Sonnet 5.5, GPT-6.2 Astra and GPT-6.2 Sol, and Opus 5.5, GPT-6.2 Astra and GPT-6.2 Sol also
+come in a Fast variant at twice the credits. Effort goes from low to max (GPT-6.2 Sol stops at xhigh), xhigh
+by default, and every turn spends Copilot credits.
 
 The Claude and GPT-6.x models need a premium Copilot seat. What M365 offers changes, and
 `m365-copilot-api models --live` asks it what your account has right now.
