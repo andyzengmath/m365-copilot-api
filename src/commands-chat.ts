@@ -6,7 +6,7 @@ import { CliError, usageError } from "./errors.js";
 import { chatParts, promptFrom, readInputs } from "./inputs.js";
 import { jsonLine } from "./io.js";
 import { loadCore } from "./lazy.js";
-import { CHAT_DEFAULT_MODEL, CHAT_ONE_TURN_CHARS, EFFORTS, type Effort } from "./models.js";
+import { CHAT_DEFAULT_MODEL, CHAT_ONE_TURN_CHARS, DEFAULT_EFFORT, EFFORTS, type Effort } from "./models.js";
 import type { Command, Context } from "./registry.js";
 import { dryRunReport, reportRun, runOnRuntime } from "./run-task.js";
 import type { RuntimeMode } from "./runtime.js";
@@ -16,7 +16,7 @@ type Backend = "chat" | RuntimeMode;
 export const PROXY_FLAG: FlagSpec = { name: "proxy", type: "string", placeholder: "<url>", description: "Send Chat turns through a running proxy (e.g. http://127.0.0.1:4143/v1) instead of in process; env M365_COPILOT_API_PROXY" };
 
 const RUNTIME_FLAGS: FlagSpec[] = [
-  { name: "effort", type: "string", choices: EFFORTS, placeholder: "<level>", description: "Reasoning effort: low, medium, high, xhigh (default on cowork/code), max; on chat only gpt-6.3-astra and claude-fable take one (their thinking level)" },
+  { name: "effort", type: "string", choices: EFFORTS, placeholder: "<level>", description: "Reasoning effort: low, medium, high, xhigh (the default), max; on chat only gpt-6.3-astra and claude-fable take one (their thinking level)" },
   { name: "strict-selection", type: "boolean", description: "Require an explicit model/effort the live catalog (cowork/code) or the web client's model selector (chat) offers; never lower effort or dispatch on unknown support" },
   { name: "fast", type: "boolean", description: "The Fast variant of the default runtime model: same model, faster, twice the credits" },
   { name: "timeout", type: "number", default: 30, placeholder: "<minutes>", description: "How long to wait for a runtime run" },
@@ -24,7 +24,7 @@ const RUNTIME_FLAGS: FlagSpec[] = [
 
 function generateFlags(defaultBackend: Backend): FlagSpec[] {
   return [
-    { name: "model", short: "m", type: "string", placeholder: "<id>", description: `Model: ${CHAT_DEFAULT_MODEL} on chat; on cowork/code the runtime's best (Fable when listed, else Opus 5.5)` },
+    { name: "model", short: "m", type: "string", placeholder: "<id>", description: `Model: ${CHAT_DEFAULT_MODEL} on chat; on cowork/code the runtime's best (GPT-6.3 Astra or Fable when listed, else Opus 5.5)` },
     { name: "backend", short: "b", type: "string", choices: ["chat", "cowork", "code"], default: defaultBackend, placeholder: "<chat|cowork|code>", description: "Where it runs (cowork and code spend Copilot credits)" },
     { name: "input", short: "i", type: "list", placeholder: "<path>", description: "Attach a file: images, PDF, DOCX, XLSX, PPTX, text" },
     { name: "system", type: "string", placeholder: "<text>", description: "Instructions that come before the prompt" },
@@ -89,6 +89,12 @@ async function checkChatEffort(ctx: Context, model: string, named: string | unde
   }
 }
 
+/** The effort a Chat model runs at when --effort isn't given: DEFAULT_EFFORT for one with thinking levels. */
+async function defaultChatEffort(model: string): Promise<Effort | undefined> {
+  const { thinkingLevelsForModel } = await loadCore();
+  return thinkingLevelsForModel(model).includes(DEFAULT_EFFORT) ? DEFAULT_EFFORT : undefined;
+}
+
 async function askChat(ctx: Context, prompt: string, files: ReturnType<typeof readInputs>, model: string, system?: string, effort?: Effort): Promise<number> {
   const { io } = ctx;
   const content = files.length ? [{ type: "text" as const, text: prompt }, ...chatParts(files)] : prompt;
@@ -128,9 +134,11 @@ async function generateLike(ctx: Context, defaultBackend: Backend, requireInput:
   const system = (args.flags.system as string | undefined)?.trim();
   if (backend === "chat") {
     const id = chatModel(model);
-    const effort = args.given.has("effort") ? (args.flags.effort as Effort) : undefined;
+    const asked = args.given.has("effort") ? (args.flags.effort as Effort) : undefined;
     const strict = args.flags["strict-selection"] === true;
-    if (effort || strict) await checkChatEffort(ctx, id, model, effort, strict);
+    if (asked || strict) await checkChatEffort(ctx, id, model, asked, strict);
+    // A model with thinking levels runs at the CLI's default effort unless told otherwise, as on the runtime.
+    const effort = asked ?? (await defaultChatEffort(id));
     return askChat(ctx, question, files, id, system, effort);
   }
 
