@@ -89,8 +89,13 @@ async function checkChatEffort(ctx: Context, model: string, named: string | unde
   }
 }
 
-/** The effort a Chat model runs at when --effort isn't given: DEFAULT_EFFORT for one with thinking levels. */
+/**
+ * The effort a Chat model runs at when --effort isn't given: DEFAULT_EFFORT for the default
+ * model (GPT-6.3 Astra), named or not; any other model its own default (no level sent), so a
+ * caller that names a model and no effort, as Deep Think does for Fable, gets what it asked for.
+ */
 async function defaultChatEffort(model: string): Promise<Effort | undefined> {
+  if (model !== CHAT_DEFAULT_MODEL) return undefined;
   const { thinkingLevelsForModel } = await loadCore();
   return thinkingLevelsForModel(model).includes(DEFAULT_EFFORT) ? DEFAULT_EFFORT : undefined;
 }
@@ -137,7 +142,7 @@ async function generateLike(ctx: Context, defaultBackend: Backend, requireInput:
     const asked = args.given.has("effort") ? (args.flags.effort as Effort) : undefined;
     const strict = args.flags["strict-selection"] === true;
     if (asked || strict) await checkChatEffort(ctx, id, model, asked, strict);
-    // A model with thinking levels runs at the CLI's default effort unless told otherwise, as on the runtime.
+    // The default model runs at the CLI's default effort unless told otherwise, as on the runtime.
     const effort = asked ?? (await defaultChatEffort(id));
     return askChat(ctx, question, files, id, system, effort);
   }
