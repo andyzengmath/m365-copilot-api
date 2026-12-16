@@ -64,16 +64,17 @@ layout and ran its own quality checks, then saved `cap-theorem.pptx` to `./out`.
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 360}}}%%
-flowchart LR
+flowchart TB
     you(["You, in a terminal"])
     agent(["Your coding agent<br/>Claude Code · Codex · Copilot · Cursor · pi"])
     account[("Your work account<br/>signed in once")]
     cli["<b>m365-copilot-api</b><br/>CLI + agent skill"]
 
-    subgraph m365["Microsoft 365 Copilot"]
-        chat["<b>Chat</b><br/>GPT-6.3 Astra · Claude Opus 5.5<br/>Fable · Sonnet 5.5"]
-        cowork["<b>Cowork agent</b><br/>research · web<br/>Word · Excel · PowerPoint"]
-        code["<b>Code agent</b><br/>code reviews · coding tasks"]
+    subgraph m365[" "]
+        direction LR
+        chat["<b>Copilot Chat</b><br/>GPT-6.3 Astra · Claude Opus 5.5<br/>Fable · Sonnet 5.5"]
+        cowork["<b>Copilot Cowork agent</b><br/>research · web<br/>Word · Excel · PowerPoint"]
+        code["<b>Copilot Code agent</b><br/>code reviews · coding tasks"]
     end
 
     onedrive[("Your OneDrive<br/>the files a task makes<br/>agent download fetches them")]
@@ -157,6 +158,7 @@ pi, Gemini CLI, opencode and amp. It tells the agent what each command is for, w
 the output, so a request like these is enough:
 
 > *"Ask Opus to review my staged changes."*
+>
 > *"Have Copilot's Cowork agent turn data.xlsx into a one-page Word summary."*
 
 The agent picks the command, runs it and reads the result back.
