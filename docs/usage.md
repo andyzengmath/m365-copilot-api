@@ -92,8 +92,8 @@ finding. `--rm` deletes the task once the review is in, and `--background` queue
 Each backend defaults to the best model it has, credits or not:
 
 - **Runtime model:** the best the live catalog (`GET /v1/models`) lists, in this order: GPT-6.3 Astra,
-  Fable, Opus 5.5, GPT-6.2 Astra, Sonnet 5.5, GPT-6.2 Sol (Opus 5.5 now: no GPT-6.3 Astra or Fable is
-  listed). `--fast` takes the same model's Fast variant (twice the credits). Effort `xhigh`, two steps above
+  Fable, Opus 5.5, GPT-6.2 Astra, Sonnet 5.5, GPT-6.2 Sol (GPT-6.3 Astra now; Fable isn't listed). `--fast`
+  takes the same model's Fast variant (twice the credits). Effort `xhigh`, two steps above
   the runtime's own default (`medium`) (`--effort low|medium|high|xhigh|max`; lowered to what the model takes).
 - **Chat model:** `gpt-6.3-astra` (GPT-6.3 Astra, "uses credits" in the web client) at effort `xhigh`, its
   thinking level, two steps above the web client's default (`medium`), as on the runtime. It needs a premium
