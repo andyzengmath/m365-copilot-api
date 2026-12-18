@@ -150,8 +150,8 @@ agents. Details: [docs/usage.md](docs/usage.md).
 | `gpt-6.2-sol` | — | 1 of 40 a day |
 | `gpt-5.5-think-deeper` | — | nothing extra |
 
-**Cowork and Code** (`agent run`, `analyze`, `review`) run what Copilot's agent runtime lists: today Opus 5.5
-(the default), Sonnet 5.5, GPT-6.2 Astra and GPT-6.2 Sol, and Opus 5.5, GPT-6.2 Astra and GPT-6.2 Sol also
+**Cowork and Code** (`agent run`, `analyze`, `review`) run what Copilot's agent runtime lists: today GPT-6.3
+Astra (the default), Opus 5.5, Sonnet 5.5 and GPT-6.2 Sol, and GPT-6.3 Astra, Opus 5.5 and GPT-6.2 Sol also
 come in a Fast variant at twice the credits. Effort goes from low to max (GPT-6.2 Sol stops at xhigh), xhigh
 by default, and every turn spends Copilot credits.
 
@@ -176,7 +176,8 @@ The agent picks the command, runs it and reads the result back.
   (GPT-6.3 Astra, GPT-6.2 Astra, Fable) and the few with a small daily allowance (Opus 5.5, Sonnet 5.5,
   GPT-6.2 Sol).
 - **Cowork and Code** turns all spend Copilot credits. Real runs: a CSV summary 16, a Word document 61,
-  the slide above 186, a code review 220 to 265. `m365-copilot-api whoami` shows what's left this month.
+  the slide above 186, a code review 220 to 265. Even a one-word reply in a new conversation costs about 36,
+  for the runtime's own instructions. `m365-copilot-api whoami` shows what's left this month.
 - **One call at a time.** M365 throttles conversations started per hour, so don't fire them off in parallel.
 - The runtime's agent can't see your disk: attach what it needs with `-i`. More in
   [docs/usage.md](docs/usage.md#limits).
@@ -195,6 +196,39 @@ anywhere else.
 
 **Does it work on Windows?** Yes. Install a plain copy with `node scripts/install.mjs` and add the shims in
 [docs/install.md](docs/install.md#windows).
+
+**Sign-in stopped working (exit code 3), on a Mac for example?** The CLI reuses the sign-in cached in
+`~/.config/opencode-m365` and refreshes it silently. When the cached session can't be refreshed (it expired
+after a while unused, your password changed, or a Conditional Access policy wants you to sign in again), it
+signs in again in a browser: on its own with a `secrets.json` that holds a TOTP seed, or by hand in a visible
+window when `M365_ENABLE_INTERACTIVE_APPROVAL=1` is set. With neither it stops with exit code 3. On a Windows
+PC whose Chrome signs in with the Windows account (Intune single sign-on, with `CHROMIUM_PATH` pointing at
+Chrome), that window finishes on its own; on a Mac the CLI's browser has no such sign-on, so there you sign in
+once by hand. To see what failed:
+
+```sh
+m365-copilot-api whoami -d --agent-mode; echo "exit $?"
+grep -E "silent failed|AADSTS|No token|invalid_grant|interaction_required" ~/.config/opencode-m365/debug.log | tail -5
+```
+
+| The log says | Do this |
+|---|---|
+| `invalid_grant`, `interaction_required`, `AADSTS700082` (expired), `AADSTS50173` (password changed), `AADSTS70043` (sign-in frequency) | Sign in once by hand: `M365_ENABLE_INTERACTIVE_APPROVAL=1 m365-copilot-api whoami`. It refreshes silently again afterwards. |
+| `AADSTS53000` (device not compliant) or `AADSTS53003` (blocked by Conditional Access) | A policy blocks this sign-in, and the CLI's browser can't satisfy it (it can't show the device is compliant). Enroll the machine (Company Portal), or run the CLI on one the policy allows. |
+| Chat works, but Cowork, Code and `analyze` fail (`No token for the Copilot agent runtime`) | The same one-time sign-in by hand gets the runtime's token too. |
+
+**How do I check that every mode works?** Run each once; the credits are from a run with the default models:
+
+```sh
+m365-copilot-api whoami && m365-copilot-api models --live   # sign-in, budget and catalogs: free
+m365-copilot-api generate "Reply OK"                        # Chat
+m365-copilot-api generate -b cowork "Reply OK"              # Cowork: about 36 credits
+m365-copilot-api generate -b code "Reply OK"                # Code: about 36 credits
+m365-copilot-api image "A red dot on white"                 # the image tool
+```
+
+`analyze -i <file>` (about 9 credits for a one-line file) checks the upload to OneDrive, and
+`review --effort low` (about 80) and `agent run` (about 10) the other runtime paths.
 
 **What if I don't have a premium seat?** The Claude and GPT-6.x models need one. Pass `-m gpt-5.5-think-deeper`
 for a Chat model that doesn't.
