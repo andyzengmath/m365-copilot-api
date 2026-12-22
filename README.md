@@ -26,7 +26,7 @@
 
 ## Why
 
-- **Models you already have.** GPT-6.3 Astra, Claude Opus 5.5, Fable and Sonnet 5.5, on your work account.
+- **Models you already have.** GPT-6.3 Astra, Claude Opus 5.6 and 5.5, Fable and Sonnet 5.6, on your work account.
   No API keys to buy, store or rotate.
 - **A second model for your coding agent.** One command teaches Claude Code, Codex, GitHub Copilot, Cursor or
   pi when to ask another model, hand off a review, or start a long task.
@@ -72,7 +72,7 @@ flowchart TB
 
     subgraph m365[" "]
         direction LR
-        chat["<b>Copilot Chat</b><br/>GPT-6.3 Astra · Claude Opus 5.5<br/>Fable · Sonnet 5.5"]
+        chat["<b>Copilot Chat</b><br/>GPT-6.3 Astra · Claude Opus 5.5<br/>Fable · Sonnet 5.6"]
         cowork["<b>Copilot Cowork agent</b><br/>research · web<br/>Word · Excel · PowerPoint"]
         code["<b>Copilot Code agent</b><br/>code reviews · coding tasks"]
     end
@@ -145,15 +145,16 @@ agents. Details: [docs/usage.md](docs/usage.md).
 | `gpt-6.3-astra` · **default** | low → max (xhigh by default) | Copilot credits |
 | `claude-fable` | low → max | Copilot credits |
 | `claude-opus-5.5` | — | 1 of 40 a day |
-| `claude-sonnet-5.5` | — | 1 of 80 a day |
+| `claude-sonnet-5.6` | — | 1 of 80 a day |
 | `gpt-6.2-astra` | — | Copilot credits |
 | `gpt-6.2-sol` | — | 1 of 40 a day |
 | `gpt-5.5-think-deeper` | — | nothing extra |
 
 **Cowork and Code** (`agent run`, `analyze`, `review`) run what Copilot's agent runtime lists: today GPT-6.3
-Astra (the default), Opus 5.5, Sonnet 5.5 and GPT-6.2 Sol, and GPT-6.3 Astra, Opus 5.5 and GPT-6.2 Sol also
-come in a Fast variant at twice the credits. Effort goes from low to max (GPT-6.2 Sol stops at xhigh), xhigh
-by default, and every turn spends Copilot credits.
+Astra (the default), Opus 5.6, Opus 5.5, Sonnet 5.6 and GPT-6.2 Sol, and GPT-6.3 Astra, Opus 5.5 and GPT-6.2
+Sol also come in a Fast variant at twice the credits (`-m opus-5.6` picks Opus 5.6). Effort goes from low to
+max (GPT-6.2 Sol stops at xhigh), xhigh by default, and every turn spends Copilot credits. On Chat, Opus is
+still 5.5, and `claude-sonnet-5.5` reaches Sonnet 5.6 too, as Microsoft swapped the model behind it.
 
 The Claude and GPT-6.x models need a premium Copilot seat. What M365 offers changes, and
 `m365-copilot-api models --live` asks it what your account has right now.
@@ -173,7 +174,7 @@ The agent picks the command, runs it and reads the result back.
 ## Costs and limits
 
 - **Chat** turns come with your seat, except on the models the web app marks as using Copilot credits
-  (GPT-6.3 Astra, GPT-6.2 Astra, Fable) and the few with a small daily allowance (Opus 5.5, Sonnet 5.5,
+  (GPT-6.3 Astra, GPT-6.2 Astra, Fable) and the few with a small daily allowance (Opus 5.5, Sonnet 5.6,
   GPT-6.2 Sol).
 - **Cowork and Code** turns all spend Copilot credits. Real runs: a CSV summary 16, a Word document 61,
   the slide above 186, a code review 220 to 265. Even a one-word reply in a new conversation costs about 36,

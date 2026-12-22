@@ -78,7 +78,7 @@ const FORCE_FLAG: FlagSpec = { name: "force", type: "boolean", description: "Rep
 
 const RUN_FLAGS: FlagSpec[] = [
   { name: "backend", short: "b", type: "string", choices: ["cowork", "code"], default: "cowork", placeholder: "<cowork|code>", description: "Cowork (documents, research, web) or Code (coding)" },
-  { name: "model", short: "m", type: "string", placeholder: "<id>", description: "The runtime's model (default: the best it lists, GPT-6.3 Astra or Fable when listed, else Opus 5.5); `m365-copilot-api models --live` lists them" },
+  { name: "model", short: "m", type: "string", placeholder: "<id>", description: "The runtime's model (default: the best it lists, GPT-6.3 Astra or Fable when listed, else Opus 5.6 or 5.5); `m365-copilot-api models --live` lists them" },
   { name: "effort", type: "string", choices: EFFORTS, placeholder: "<level>", description: "Reasoning effort: low, medium, high, xhigh (default), max" },
   { name: "strict-selection", type: "boolean", description: "Require an explicit model/effort in the live catalog; fail before opening a task instead of lowering effort" },
   { name: "fast", type: "boolean", description: "The default model's Fast variant: same model, faster, twice the credits" },

@@ -92,7 +92,7 @@ finding. `--rm` deletes the task once the review is in, and `--background` queue
 Each backend defaults to the best model it has, credits or not:
 
 - **Runtime model:** the best the live catalog (`GET /v1/models`) lists, in this order: GPT-6.3 Astra,
-  Fable, Opus 5.5, GPT-6.2 Astra, Sonnet 5.5, GPT-6.2 Sol (GPT-6.3 Astra now; Fable isn't listed). `--fast`
+  Fable, Opus 5.6, Opus 5.5, GPT-6.2 Astra, Sonnet 5.6, Sonnet 5.5, GPT-6.2 Sol (GPT-6.3 Astra now; Fable isn't listed). `--fast`
   takes the same model's Fast variant (twice the credits). Effort `xhigh`, two steps above
   the runtime's own default (`medium`) (`--effort low|medium|high|xhigh|max`; lowered to what the model takes).
 - **Chat model:** `gpt-6.3-astra` (GPT-6.3 Astra, "uses credits" in the web client) at effort `xhigh`, its
@@ -148,9 +148,9 @@ prompt words. Without this opt-in, stdin retains its normal surrounding-whitespa
 
 The default Chat model, `gpt-6.3-astra`, spends Copilot credits, as `claude-fable`, `gpt-6.2-astra` and
 `gpt-6-astra` do; `gpt-5.5-think-deeper` and the other unmarked models cost nothing. Some Chat models are
-metered another way: each turn of `claude-opus-5.5` (40 a day, 75 a week), `claude-sonnet-5.5` (80 / 150)
-or, on a premium account, `gpt-6.2-sol` (40 / 75) uses up a priority-access allowance; `m365-copilot-api
-models` marks them ([hypotheses §24 F55, §26, §45, §66 F186](https://github.com/cramt/m365-copilot-proxy/blob/main/docs/hypotheses.md)).
+metered another way: each turn of `claude-opus-5.5` (40 a day, 75 a week), `claude-sonnet-5.6` (80 / 150, the
+allowance Sonnet 5.5 had) or, on a premium account, `gpt-6.2-sol` (40 / 75) uses up a priority-access allowance; `m365-copilot-api
+models` marks them ([hypotheses §24 F55, §26, §45, §66 F186, §78](https://github.com/cramt/m365-copilot-proxy/blob/main/docs/hypotheses.md)).
 Every Cowork/Code turn is charged to your Copilot credits (`m365-copilot-api whoami` shows the monthly
 budget). Measured Dec 3–4 2026 on Opus 5.5 at effort high: a short analysis of a CSV 16 credits, a Word
 document from a CSV 61, an edit to it 75, a small coding task on Code 11–14, a review of one commit on

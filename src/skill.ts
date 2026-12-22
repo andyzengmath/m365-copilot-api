@@ -10,7 +10,7 @@ export const SKILL_NAME = "m365-copilot-api";
 
 export const SKILL_MD = `---
 name: m365-copilot-api
-description: Use Microsoft 365 Copilot from the shell with m365-copilot-api. Use for a second model's opinion or review (GPT-6.3 Astra on Copilot Chat by default; Claude Fable, Opus 5.5, GPT-6.2 Sol and Astra with -m), a full code review of a change by Copilot's Code agent following the user's code-review skill (review), long tasks delegated to Copilot's Cowork/Code agent (Opus 5.5 at effort xhigh in a cloud workspace with Bash, web search and Word/Excel/PowerPoint/PDF skills), questions over attached files (PDF, DOCX, XLSX, PPTX, images), very long inputs (~1.6M characters in one Cowork turn), and image generation.
+description: Use Microsoft 365 Copilot from the shell with m365-copilot-api. Use for a second model's opinion or review (GPT-6.3 Astra on Copilot Chat by default; Claude Fable, Opus 5.5, GPT-6.2 Sol and Astra with -m), a full code review of a change by Copilot's Code agent following the user's code-review skill (review), long tasks delegated to Copilot's Cowork/Code agent (GPT-6.3 Astra at effort xhigh by default, Opus 5.6 with -m opus-5.6, in a cloud workspace with Bash, web search and Word/Excel/PowerPoint/PDF skills), questions over attached files (PDF, DOCX, XLSX, PPTX, images), very long inputs (~1.6M characters in one Cowork turn), and image generation.
 ---
 
 \`m365-copilot-api\` runs Microsoft 365 Copilot from the shell with the user's own work account: Chat models, and the Cowork / Code agent runtime. It is stateless on this machine; the runtime keeps a task's history on the server, so a follow-up names the task's ID.
@@ -19,8 +19,8 @@ description: Use Microsoft 365 Copilot from the shell with m365-copilot-api. Use
 
 | Backend | What it is | Cost | Use for |
 |---|---|---|---|
-| \`chat\` (default for \`generate\`) | Copilot Chat models: \`gpt-6.3-astra\` (default, at effort xhigh), \`claude-fable\`, \`claude-opus-5.5\`, \`gpt-6.2-astra\`, \`gpt-6.2-sol\`, \`claude-sonnet-5.5\`… | Copilot credits for \`claude-fable\`, \`gpt-6.3-astra\` and \`gpt-6.2-astra\`; each \`claude-opus-5.5\`, \`claude-sonnet-5.5\` or \`gpt-6.2-sol\` turn uses up one of the user's few a day (Opus: 40). M365 throttles conversations started per hour | Quick questions, second opinions, reviews of a pasted diff |
-| \`cowork\` (default for \`agent run\`, \`analyze\`) | Copilot's agent runtime: the best model it lists (Opus 5.5 now; GPT-6.3 Astra or Fable when listed) at effort xhigh, with Bash, web search, Office document skills, in a cloud workspace | Copilot credits from the user's monthly budget | Multi-step research, documents, long inputs, file attachments |
+| \`chat\` (default for \`generate\`) | Copilot Chat models: \`gpt-6.3-astra\` (default, at effort xhigh), \`claude-fable\`, \`claude-opus-5.5\`, \`gpt-6.2-astra\`, \`gpt-6.2-sol\`, \`claude-sonnet-5.6\`… | Copilot credits for \`claude-fable\`, \`gpt-6.3-astra\` and \`gpt-6.2-astra\`; each \`claude-opus-5.5\`, \`claude-sonnet-5.6\` or \`gpt-6.2-sol\` turn uses up one of the user's few a day (Opus: 40). M365 throttles conversations started per hour | Quick questions, second opinions, reviews of a pasted diff |
+| \`cowork\` (default for \`agent run\`, \`analyze\`) | Copilot's agent runtime: the best model it lists (GPT-6.3 Astra now; else Fable, Opus 5.6, Opus 5.5) at effort xhigh, with Bash, web search, Office document skills, in a cloud workspace | Copilot credits from the user's monthly budget | Multi-step research, documents, long inputs, file attachments |
 | \`code\` (default for \`review\`) | The same runtime set up for coding | Copilot credits | Code reviews of a change; coding tasks done in the runtime's own workspace |
 
 Each \`m365-copilot-api\` call on Chat starts a new M365 conversation, and M365 throttles conversations started, so run calls one at a time and don't loop them. The runtime's agent works in its own cloud workspace: it can't see or change files on this machine; attach what it needs with \`-i\`.
@@ -89,7 +89,7 @@ It sends the diff, the changed files as they are after the change, and the skill
 - Runtime runs take tens of seconds to minutes; use \`--background\` plus \`agent status --wait\` for long ones.
 - Files given with \`-i\` leave this machine for the user's Microsoft 365 tenant. Don't attach secrets.
 - \`review\` and \`-i\` send code to the user's Microsoft 365 tenant: use them when the user asked for Copilot or M365, or agreed to it. If a permission check blocks the call, tell the user rather than trying another way.
-- Pick the model only when asked: the defaults are the best model of each backend. A metered Chat model (\`claude-opus-5.5\`, \`claude-sonnet-5.5\`, \`gpt-6.2-sol\`) uses up the user's small daily allowance for it.
+- Pick the model only when asked: the defaults are the best model of each backend. A metered Chat model (\`claude-opus-5.5\`, \`claude-sonnet-5.6\`, \`gpt-6.2-sol\`) uses up the user's small daily allowance for it.
 `;
 
 /** A coding agent and its skills directories, relative to the project and to the home directory. */
