@@ -28,6 +28,17 @@ describe("pickRuntimeModel", () => {
     expect(pickRuntimeModel(DEC_3, "claude-opus-5.5(cowork)_640k_credit", false, runtimeModelFor)).toBe("opus-5.5");
     expect(pickRuntimeModel(DEC_3, "gpt-6.2-astra", false, runtimeModelFor)).toBe("gpt-6.2-astra");
   });
+
+  it("ranks Opus 5.6 and Sonnet 5.6 above their 5.5 versions, behind GPT-6.3 Astra (Dec 22 catalog)", () => {
+    const DEC_22 = ["gpt-6.2-sol-substrate", "gpt-6.2-sol-fast", "gpt-6.3-astra", "gpt-6.3-astra-fast", "opus-5.5", "opus-5.5-fast", "opus-5.6", "sonnet-5.6"].map((id) => model(id));
+    expect(pickRuntimeModel(DEC_22)).toBe("gpt-6.3-astra");
+    const noAstra = DEC_22.filter((m) => !m.id.startsWith("gpt-6.3"));
+    expect(pickRuntimeModel(noAstra)).toBe("opus-5.6");
+    expect(pickRuntimeModel(noAstra, undefined, true)).toBe("opus-5.6"); // no Fast variant of 5.6 yet
+    expect(pickRuntimeModel(noAstra.filter((m) => !m.id.startsWith("opus")))).toBe("sonnet-5.6");
+    expect(pickRuntimeModel(DEC_22, "claude-opus-5.6(code)", false, runtimeModelFor)).toBe("opus-5.6");
+    expect(pickRuntimeModel(DEC_22, "claude-sonnet-5.6", false, runtimeModelFor)).toBe("sonnet-5.6");
+  });
 });
 
 describe("pickEffort", () => {

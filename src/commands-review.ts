@@ -33,7 +33,7 @@ const REVIEW_FLAGS: FlagSpec[] = [
   { name: "allow-secrets", type: "boolean", description: "Send a change that touches files that look like secrets (.env, keys, credentials)" },
   { name: "input", short: "i", type: "list", placeholder: "<path>", description: "Send another file the reviewer should read" },
   { name: "backend", short: "b", type: "string", choices: ["code", "cowork"], default: "code", placeholder: "<code|cowork>", description: "Where the review runs" },
-  { name: "model", short: "m", type: "string", placeholder: "<id>", description: "The runtime's model (default: the best it lists, GPT-6.3 Astra or Fable when listed, else Opus 5.5)" },
+  { name: "model", short: "m", type: "string", placeholder: "<id>", description: "The runtime's model (default: the best it lists, GPT-6.3 Astra or Fable when listed, else Opus 5.6 or 5.5)" },
   { name: "effort", type: "string", choices: EFFORTS, placeholder: "<level>", description: "Reasoning effort: low, medium, high, xhigh (default), max" },
   { name: "fast", type: "boolean", description: "The default model's Fast variant: same model, faster, twice the credits" },
   { name: "session", short: "s", type: "string", placeholder: "<id>", description: "Review again in this review's task, after fixes: it says which findings are fixed" },
